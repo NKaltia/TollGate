@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tollgate: one-page overview</title>
+<style>
+  @page { size: A4; margin: 8mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1c2b36; font-size: 8.9pt; line-height: 1.25; margin: 0; }
+  h1 { font-size: 17pt; margin: 0; color: #16323f; }
+  .sub { color: #50646f; font-size: 9.6pt; margin: 2px 0 6px; }
+  .tag { display:inline-block; font-size: 7.6pt; color:#fff; background:#2f7d74; padding:1px 6px; border-radius: 8px; margin-left: 6px; vertical-align: middle; }
+  h2 { font-size: 10pt; color: #16323f; margin: 5px 0 2px; border-bottom: 1.2px solid #d7e2e6; padding-bottom: 1px; }
+  ul { margin: 0; padding-left: 14px; }
+  li { margin: 1px 0; }
+  .cols { display: flex; gap: 14px; }
+  .col { flex: 1; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 8.2pt; background: #eef3f5; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Menlo, Consolas, monospace; font-size: 8.1pt; background: #eef3f5; padding: 5px 7px; border-radius: 4px; margin: 3px 0 0; line-height: 1.3; }
+  .pill { font-size: 7.4pt; font-weight: bold; padding: 0 4px; border-radius: 3px; color: #fff; }
+  .must { background: #b5473a; } .should { background: #c98a1d; } .could { background: #4f8f45; }
+  .foot { color: #6b7d86; font-size: 7.6pt; margin-top: 4px; border-top: 1px solid #d7e2e6; padding-top: 3px; }
+  svg text { font-family: "Helvetica Neue", Arial, sans-serif; }
+  table.t { border-collapse: collapse; width: 100%; font-size: 8.2pt; margin-top: 2px; }
+  table.t th, table.t td { border: 1px solid #d7e2e6; padding: 1.5px 5px; text-align: left; vertical-align: top; }
+  table.t th { background: #e8f3f1; color: #1f5c55; }
+  table.t td:first-child { font-weight: bold; color: #16323f; white-space: nowrap; }
+  .note { font-size: 8pt; color: #50646f; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<h1>Tollgate <span class="tag">draft for discussion</span></h1>
+<div class="sub">A cost-aware LLM gateway that routes each request to the cheapest model that is good enough, with an evaluation harness that proves the savings do not cost quality.<br>Final-year CS project · Nikita Kaltia · Afeka College of Engineering</div>
+
+<svg viewBox="0 0 760 300" width="80%" style="display:block;margin:0 auto" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#36505d"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2f7d74"/></marker>
+  </defs>
+
+  <!-- Client -->
+  <rect x="6" y="40" width="150" height="128" rx="8" fill="#f4f7f8" stroke="#9fb3bc"/>
+  <text x="81" y="60" text-anchor="middle" font-size="12" font-weight="bold" fill="#16323f">Client application</text>
+  <text x="81" y="78" text-anchor="middle" font-size="9.5" fill="#36505d">chatbot, RAG assistant,</text>
+  <text x="81" y="91" text-anchor="middle" font-size="9.5" fill="#36505d">AI agent…</text>
+  <rect x="20" y="102" width="122" height="54" rx="5" fill="#fff" stroke="#c3d2d8"/>
+  <text x="81" y="118" text-anchor="middle" font-size="9" fill="#36505d">its own LLM client:</text>
+  <text x="81" y="131" text-anchor="middle" font-size="9" fill="#36505d">OpenAI SDK, LangChain,</text>
+  <text x="81" y="144" text-anchor="middle" font-size="9" fill="#36505d">any OpenAI-compatible</text>
+
+  <line x1="156" y1="104" x2="196" y2="104" stroke="#36505d" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="81" y="186" text-anchor="middle" font-size="9" fill="#2f7d74" font-weight="bold">sends an OpenAI-format</text>
+  <text x="81" y="199" text-anchor="middle" font-size="9" fill="#2f7d74" font-weight="bold">request, model: "auto"</text>
+
+  <!-- Gateway -->
+  <rect x="198" y="8" width="380" height="192" rx="10" fill="#e8f3f1" stroke="#2f7d74" stroke-width="1.8"/>
+  <text x="388" y="27" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f5c55">TOLLGATE GATEWAY (our layer)</text>
+
+  <rect x="210" y="38" width="80" height="62" rx="6" fill="#fff" stroke="#7fb3ab"/>
+  <text x="250" y="58" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#16323f">Tenant &amp;</text>
+  <text x="250" y="71" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#16323f">policy</text>
+  <text x="250" y="87" text-anchor="middle" font-size="8" fill="#36505d">API key, limits</text>
+
+  <line x1="290" y1="69" x2="304" y2="69" stroke="#36505d" stroke-width="1.4" marker-end="url(#a)"/>
+
+  <rect x="306" y="38" width="150" height="112" rx="6" fill="#fff" stroke="#2f7d74" stroke-width="1.5"/>
+  <text x="381" y="55" text-anchor="middle" font-size="10" font-weight="bold" fill="#1f5c55">Router</text>
+  <text x="381" y="67" text-anchor="middle" font-size="8" fill="#36505d">pluggable strategies:</text>
+  <text x="316" y="83" font-size="8.5" fill="#16323f">① rules (tools → strong, length…)</text>
+  <text x="316" y="97" font-size="8.5" fill="#16323f">② learned classifier</text>
+  <text x="326" y="108" font-size="7.8" fill="#50646f">(kNN / log. regression</text>
+  <text x="326" y="118" font-size="7.8" fill="#50646f">on embeddings)</text>
+  <text x="316" y="132" font-size="8.5" fill="#16323f">③ Jev zero-shot classifier</text>
+  <text x="316" y="145" font-size="8.5" fill="#50646f">④ cascade (if time allows)</text>
+
+  <line x1="456" y1="69" x2="470" y2="69" stroke="#36505d" stroke-width="1.4" marker-end="url(#a)"/>
+
+  <rect x="472" y="38" width="96" height="62" rx="6" fill="#fff" stroke="#7fb3ab"/>
+  <text x="520" y="55" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#16323f">Provider</text>
+  <text x="520" y="68" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#16323f">adapters</text>
+  <text x="520" y="83" text-anchor="middle" font-size="7.8" fill="#36505d">Strategy + Factory;</text>
+  <text x="520" y="94" text-anchor="middle" font-size="7.8" fill="#36505d">timeouts, retries</text>
+
+  <rect x="210" y="160" width="358" height="32" rx="6" fill="#fff" stroke="#7fb3ab"/>
+  <text x="389" y="174" text-anchor="middle" font-size="9.3" font-weight="bold" fill="#16323f">Trace &amp; cost log (PostgreSQL)</text>
+  <text x="389" y="186" text-anchor="middle" font-size="8" fill="#36505d">every call: chosen model, strategy, tokens, cost, latency, outcome</text>
+  <line x1="250" y1="100" x2="250" y2="158" stroke="#9fb3bc" stroke-dasharray="3,2"/>
+  <line x1="381" y1="150" x2="381" y2="158" stroke="#9fb3bc" stroke-dasharray="3,2"/>
+  <line x1="520" y1="100" x2="520" y2="158" stroke="#9fb3bc" stroke-dasharray="3,2"/>
+
+  <!-- Providers -->
+  <line x1="578" y1="69" x2="616" y2="69" stroke="#36505d" stroke-width="1.6" marker-end="url(#a)"/>
+  <rect x="618" y="18" width="136" height="104" rx="8" fill="#f4f7f8" stroke="#9fb3bc"/>
+  <text x="686" y="38" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#16323f">Model providers</text>
+  <text x="686" y="56" text-anchor="middle" font-size="9" fill="#36505d">OpenRouter (one key,</text>
+  <text x="686" y="68" text-anchor="middle" font-size="9" fill="#36505d">many models), Gemini…</text>
+  <rect x="632" y="78" width="50" height="34" rx="4" fill="#fff" stroke="#c3d2d8"/>
+  <text x="657" y="93" text-anchor="middle" font-size="8.5" fill="#16323f">cheap</text>
+  <text x="657" y="105" text-anchor="middle" font-size="8.5" fill="#16323f">&amp; fast</text>
+  <rect x="690" y="78" width="54" height="34" rx="4" fill="#fff" stroke="#c3d2d8"/>
+  <text x="717" y="93" text-anchor="middle" font-size="8.5" fill="#16323f">strong</text>
+  <text x="717" y="105" text-anchor="middle" font-size="8.5" fill="#16323f">&amp; costly</text>
+
+  <!-- Harness -->
+  <rect x="198" y="226" width="380" height="68" rx="10" fill="#fdf6ea" stroke="#c98a1d" stroke-width="1.6"/>
+  <text x="388" y="244" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#7a4f0c">EVALUATION HARNESS (offline &amp; CI)</text>
+  <text x="388" y="259" text-anchor="middle" font-size="8.6" fill="#5c3c0a">versioned datasets with known answers → runs through the gateway → graders</text>
+  <text x="388" y="272" text-anchor="middle" font-size="8.6" fill="#5c3c0a">outputs: ① training data for the router  ② cost-vs-quality report per strategy</text>
+  <text x="388" y="285" text-anchor="middle" font-size="8.6" fill="#5c3c0a">③ CI gate: a change that significantly lowers quality cannot be merged</text>
+  <line x1="388" y1="226" x2="388" y2="202" stroke="#2f7d74" stroke-width="1.6" marker-end="url(#b)"/>
+  <text x="396" y="216" font-size="8" fill="#2f7d74">tests &amp; trains</text>
+</svg>
+
+<div class="cols">
+  <div class="col">
+    <h2>Responsibilities we take</h2>
+    <ul>
+      <li><b>Model selection:</b> for <code>model: "auto"</code>, choose the cheapest model expected to answer well.</li>
+      <li><b>Provider access:</b> one OpenAI-compatible API in front of several providers, with timeouts and retries.</li>
+      <li><b>Visibility:</b> a trace of every call with cost, latency and routing decision.</li>
+      <li><b>Evidence:</b> measured, reproducible proof of the cost/quality effect of each routing strategy.</li>
+    </ul>
+
+    <h2>Features</h2>
+    <ul>
+      <li><span class="pill must">MUST</span> OpenAI-compatible gateway with provider adapters (1–3 providers)</li>
+      <li><span class="pill must">MUST</span> Router with 3 strategies: rules, learned classifier, Jev zero-shot</li>
+      <li><span class="pill must">MUST</span> Trace &amp; cost log per call</li>
+      <li><span class="pill must">MUST</span> Evaluation harness: datasets, graders, strategy comparison, CI gate</li>
+      <li><span class="pill should">SHOULD</span> Cascade strategy · per-tenant policies</li>
+      <li><span class="pill could">COULD</span> Shadow mode · exact/semantic cache · dashboard</li>
+    </ul>
+  </div>
+
+  <div class="col">
+    <h2>What clients get and can choose</h2>
+    <ul>
+      <li><b>Easy integration:</b> change the base URL and API key of their existing LLM client. Their LangChain or OpenAI SDK code stays the same.</li>
+      <li><b><code>"auto"</code> or a fixed model:</b> let the router decide, or pin a model and keep only tracing.</li>
+      <li><b>Strategy and trade-off per tenant:</b> e.g. "save more" vs. "quality first".</li>
+      <li><b>Agents with tools:</b> the router's first rule: a request with a tool list (<code>tools</code>) goes to the model the tenant set for tool use (default: the strong model).</li>
+      <li><b>Easy exit:</b> switch the base URL back to disconnect.</li>
+      <li><b>Where it runs:</b> our hosted instance or their own servers (see below).</li>
+    </ul>
+<pre>// before
+new ChatOpenAI({ model: "gpt-x", apiKey: PROVIDER_KEY })
+// after: same code, our gateway
+new ChatOpenAI({ model: "auto", apiKey: TOLLGATE_KEY,
+  configuration: { baseURL: "https://tollgate.example/v1" } })</pre>
+
+    <h2>Research question</h2>
+    <ul>
+      <li>Which routing strategy gives the best <b>cost vs. quality</b> trade-off on a given workload, and how much labelled evaluation data does a learned router need?</li>
+      <li><i>Optional:</i> does routing quality hold for Hebrew and Russian, not only English?</li>
+    </ul>
+  </div>
+</div>
+
+
+
+<h2>Open questions for discussion</h2>
+<ul>
+  <li><b>Routing vs. provider prompt caching.</b> Providers cache the repeated start of a prompt (system prompt, tool list) per model, and cached input is much cheaper. Switching models between requests of one conversation loses that cache, even inside one provider, so per-request routing can cost more than it saves. Should routing be per session (“sticky”: choose once, keep the model) when the client sends a session ID?</li>
+  <li><b>Tool-using tenants.</b> Proposal: no automatic routing, the tenant sets the model for tool requests manually. Then the savings target is mainly tool-free traffic (chat, Q&amp;A, RAG). Is that an acceptable scope?</li>
+  <li><b>Our own cache.</b> If savings are the main goal, does an exact/semantic response cache at the gateway add enough on top of routing and provider caching to be worth measuring (now COULD)?</li>
+</ul>
+<h2>Delivery options: one Docker image, two places to run it</h2>
+<table class="t">
+<tr><th></th><th>Hosted service (demo)</th><th>Self-hosted (Docker Compose)</th><th>Embedded npm library (not planned)</th></tr>
+<tr><td>Who runs it, pays, keeps it up</td><td>we do: cloud host + managed Postgres</td><td>the client, on its own servers</td><td>inside the client's app (JS/TS only)</td></tr>
+<tr><td>Prompts and data</td><td>pass through us (third party)</td><td>stay with the client</td><td>stay with the client</td></tr>
+<tr><td>Extra network hop</td><td>yes (ms vs. seconds for the LLM call)</td><td>yes, inside their network</td><td>no</td></tr>
+<tr><td>Traces, keys, budgets</td><td>central, at our side</td><td>central, at the client</td><td>spread across apps</td></tr>
+<tr><td>Router updates</td><td>we deploy once</td><td>client pulls a new image</td><td>redeploy every app</td></tr>
+</table>
+<div class="foot"><b>Out of scope:</b> training large models; automatic routing of tool requests; multi-region deployment. <b>Stack:</b> TypeScript, Node.js, PostgreSQL + pgvector, Docker / Docker Compose, GitHub Actions; modular monolith. The router is a pure module with no HTTP inside, so it could later ship as a library. <b>Related work:</b> RouteLLM (ICLR 2025), FrugalGPT (2023); products: OpenRouter Auto, Not Diamond.</div>
+
+</body>
+</html>
