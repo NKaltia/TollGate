@@ -10,7 +10,7 @@ LLM-based features are now common in production software. Engineering them relia
 2. **Model calls are unreliable and expensive.** Provider APIs time out, rate-limit and fail. Every call costs money, and costs grow quickly with traffic.
 3. **Optimizations have hidden quality costs.** The usual ways to cut cost and latency are caching, routing to cheaper models and falling back to other providers. Each can lower answer quality, and teams rarely measure by how much.
 
-The third problem is the focus of this project. Mature open-source tools exist for evaluation and, separately, for gateways. Commercial platforms have recently started combining the two (see the [competitors review](03-competitors-review.md)), which shows the problem is real. The project builds this connection as an open, measured system: every gateway optimization comes with statistically sound evidence about its effect on quality.
+The third problem is the focus of this project. Mature open-source tools exist for evaluation and, separately, for gateways. Commercial platforms have recently started combining the two (see the [evidence review](02-evidence-review.md)), which shows the problem is real. The project builds this connection as an open, measured system: every gateway optimization comes with statistically sound evidence about its effect on quality.
 
 ## 1.2 Goal
 
@@ -101,7 +101,7 @@ The first target is the author's existing RAG knowledge assistant (TypeScript, P
 4. **Result.** A "savings vs. errors" curve and a justified policy, compared against an exact-match cache and against no cache.
 5. **Isolation check.** Zero cross-tenant cache hits.
 
-This reproduces, on a concrete RAG system and with end-to-end quality measurement, a problem that recent research has identified: static similarity thresholds give unpredictable error rates ([literature review](02-literature-review.md), §2.6). The project does not propose a new caching algorithm.
+This reproduces, on a concrete RAG system and with end-to-end quality measurement, a problem that recent research has identified: static similarity thresholds give unpredictable error rates ([evidence review](02-evidence-review.md)). The project does not propose a new caching algorithm.
 
 ## 1.6 Scope
 
@@ -158,4 +158,4 @@ The core stack is TypeScript, Node.js / Express, GitHub Actions and Docker, with
 | Weak or noisy dataset makes results meaningless | Start with public datasets that have known answers; keep a held-out set; label carefully |
 | API cost of many trials and LLM judging | Cheap models during development, cached model responses for reproducibility, budgets |
 | Scope growth (a "clone of an existing platform") | Fixed single system under test; stages 1–3 are the minimum complete project |
-| Statistical mistakes | Follow published guidance on eval statistics ([literature review](02-literature-review.md), §2.3) |
+| Statistical mistakes | Follow published guidance on eval statistics ([evidence review](02-evidence-review.md), theme E) |
