@@ -11,7 +11,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ submitted
 | 3 | Evidence review: research + existing solutions (2–5 pages) | Doc | By class 4 | `docs/02-evidence-review.md` | ✅ v1 submitted; 🟡 v2 rewritten for routing (Dec 2026) |
 | 4 | First meeting with supervisor | Meeting | Week of 18.11.2026 | — | ⬜ not held yet, reschedule |
 | 5 | Project analysis (personal meeting) | Meeting | TBD | — | ⬜ |
-| 6 | **Requirements: testable MVP scope** (2–4 pages) | Doc | **By class 6** (date TBD) | `docs/04-requirements.md` | 🟡 draft v1 written, under review |
+| 6 | **Requirements: testable MVP scope** (2–4 pages) | Doc | **By class 6** (date TBD) | `docs/04-requirements.md` | 🟡 v2 for the routing focus and reduced scope (Dec 2026), 4 pages |
 | 7 | **Detailed design: one feature end to end** (5–10 pages, keep current) | Doc | **By class 8** (date TBD) | `docs/05-detailed-design.md` | 🟡 draft v0 (simple version) |
 
 ## Notes

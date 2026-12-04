@@ -13,28 +13,32 @@ Tollgate is a final-year CS project: a **cost-aware LLM gateway** that routes ea
   - **trace & cost log:** model, strategy, tokens, cost, latency per call.
 - **Routing strategies:**
   1. rules (baseline);
-  2. learned classifier (kNN / logistic regression on small embeddings, trained on harness labels);
-  3. Jev zero-shot classifier;
-  4. cascade (optional, if time allows).
+  2. kNN on small embeddings, trained on harness labels;
+  3. Jev zero-shot classifier.
+  Cascade, response cache, shadow mode and other extras are in the idea bank, not in the first version (see `docs/04-requirements.md`, Exclusions).
 - **Router rules that are always applied first:**
   - requests with `tools` go to the tenant's configured tool model (default: the strong model);
-  - session-level (sticky) routing when a session ID is sent, to keep provider prompt caches valid.
+  - (Should) session-level (sticky) routing when a session ID is sent, to keep provider prompt caches valid.
 - **Evaluation harness (the instrument).**
   - Builds a **response matrix** (every model answers every case once).
   - Scores each strategy offline against it.
   - Compares against baselines (always-cheap, always-strong, random at matched cost) with paired statistics and 95% CIs.
   - Produces training labels for the learned router.
   - Acts as a CI gate.
-- **Research question.** Which strategy gives the best cost-vs-quality trade-off once router overhead and provider caching are counted, and how much labelled data does the learned router need? Optional: Hebrew/Russian.
+- **Dashboard (React, small).** Spend and savings, routing decisions, experiment results.
+- **Real client.** The author's RAG app AI Second Brain sends its chat calls through Tollgate.
+- **Experiment.** Rules vs kNN vs Jev vs three baselines on a response matrix, with paired 95% CIs and router overhead reported.
+
+**Requirements with IDs and acceptance criteria: `docs/04-requirements.md`. Build against it.**
 
 Evidence behind these decisions: `docs/02-evidence-review.md`. Plan: `docs/ROADMAP.md`.
 
-> Docs 01, 04 and 05 still partly describe the earlier focus (semantic caching) and are being rewritten. If they conflict with this file or the README, **this file and the README win**.
+> Docs 01 and 05 still partly describe the earlier focus (semantic caching) and are being rewritten. If they conflict with this file or the README, **this file and the README win**.
 
 ## Vocabulary (use consistently)
 
 - **Tenant:** a client of Tollgate (a company or app with its own API key), not an end user.
-- **Strategy:** one routing method (rules, kNN, Jev, cascade).
+- **Strategy:** one routing method (rules, kNN, Jev).
 - **Baseline strategies:** always-cheap, always-strong, random at matched cost.
 - **Response matrix:** stored answers of every candidate model to every case of a dataset version.
 - **Variant:** gateway config (strategy + settings + model list) under test.
