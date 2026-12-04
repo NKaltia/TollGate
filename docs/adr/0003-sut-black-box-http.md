@@ -1,6 +1,6 @@
 # 0003. The harness treats the system under test as a black box over HTTP
 
-- Status: Accepted
+- Status: Superseded by 0004 (2026-12-04)
 - Date: 2026-11-24
 
 ## Context

@@ -29,11 +29,11 @@ Tollgate is a final-year CS project: a **cost-aware LLM gateway** that routes ea
 - **Real client.** The author's RAG app AI Second Brain sends its chat calls through Tollgate.
 - **Experiment.** Rules vs kNN vs Jev vs three baselines on a response matrix, with paired 95% CIs and router overhead reported.
 
-**Requirements with IDs and acceptance criteria: `docs/04-requirements.md`. Build against it.**
+**Requirements with IDs and acceptance criteria: `docs/04-requirements.md`. Design, data model, invariants and contracts: `docs/05-detailed-design.md`. Build against them.**
 
 Evidence behind these decisions: `docs/02-evidence-review.md`. Plan: `docs/ROADMAP.md`.
 
-> Docs 01 and 05 still partly describe the earlier focus (semantic caching) and are being rewritten. If they conflict with this file or the README, **this file and the README win**.
+> Doc 01 still partly describes the earlier focus (semantic caching) and is being rewritten. If they conflict with this file or the README, **this file and the README win**.
 
 ## Vocabulary (use consistently)
 

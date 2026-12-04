@@ -1,196 +1,286 @@
 # 5. Detailed Design
 
-*Draft v0 (simple version) · November 2026 · Course deliverable: detailed design (due by class 8). This is a living document and is kept current as the design evolves.*
+*Draft v1 · December 2026 · course deliverable for class 8 (5–10 pages) · replaces draft v0, which described the earlier semantic-cache focus. This is a living document and is kept current as the design changes.*
 
-## 5.1 Scope of this design
+The design implements the requirements in `04-requirements.md` (R1–R12, Q1–Q4). The feature designed **end to end** is the core requirement **R4: a chat request with `model: "auto"` is routed, answered and traced**. It also exercises R1 (API), R2 (reliable upstream calls) and R3 (trace). The harness (R5–R7) and the dashboard (R8) are designed at the level of responsibilities, data and contracts.
 
-This version covers:
-- the overall **architecture** (modules, responsibilities, boundaries);
-- the **data model** and its **invariants**;
-- one core feature **end to end**: **R1, run a variant on a dataset version**, including its normal flow and an important failure path;
-- the main **interface contracts**;
-- the **deployment** choice and key **decisions** (ADRs);
-- how the design supports **acceptance tests and experiments**.
+## 5.1 Architecture
 
-R3 (comparison), R4 (CI gate) and the gateway features will be designed in more detail in later versions of this document.
+### Style
 
-## 5.2 Architecture
+Tollgate is a **modular monolith** (ADR-0002): one TypeScript codebase and one deployable server, divided into modules with explicit boundaries. A module talks to another only through its public interface and never reads another module's tables. The **router is a pure module**: it contains no HTTP or SQL code. It depends only on small interfaces ("ports") that other modules implement. This keeps the routing logic unit-testable and reusable by the harness without a running server.
 
-### Style: modular monolith
+### Components and external dependencies
 
-One codebase and one deployable application, divided into modules with explicit boundaries. Modules talk to each other only through their public interfaces and never read each other's tables directly. Microservices are not used: there is no team or load that would justify their operational cost (ADR-0002).
+```mermaid
+flowchart LR
+    subgraph Clients
+        APP["AI Second Brain<br/>(or any OpenAI-compatible client)"]
+        OP["Operator<br/>(browser)"]
+        CI["GitHub Actions"]
+    end
 
+    subgraph TG["Tollgate (one codebase, modular monolith)"]
+        API["HTTP API<br/>validation, auth, errors"]
+        TEN["Tenants<br/>keys, policy"]
+        RT["Router (pure)<br/>rules · kNN · Jev"]
+        PRV["Providers<br/>adapter, retries"]
+        TR["Traces & pricing"]
+        HAR["Harness + CLI<br/>matrix, compare, gate"]
+        DASH["Dashboard API<br/>+ React UI"]
+    end
+
+    DB[("PostgreSQL + pgvector")]
+    OR["OpenRouter<br/>(LLM provider)"]
+    EMB["Embedding model"]
+    JEV["Jev API"]
+
+    APP -->|"POST /v1/chat/completions"| API
+    OP --> DASH
+    CI --> HAR
+    API --> TEN --> RT --> PRV --> OR
+    RT -.->|kNN| EMB
+    RT -.->|zero-shot| JEV
+    API --> TR
+    HAR -->|"pinned-model calls"| API
+    HAR -->|"scores strategies offline"| RT
+    TEN --- DB
+    TR --- DB
+    HAR --- DB
+    RT -.->|"neighbour search (port)"| DB
+    DASH --- DB
 ```
-                    ┌──────────────── Tollgate (one codebase) ─────────────────┐
- Engineer / CI ───▶ │  CLI                                                      │
-                    │   │                                                       │
-                    │   ▼                                                       │
-                    │  Harness module                                           │
-                    │   ├─ Dataset loader (validate, version, freeze)           │
-                    │   ├─ Runner (trials, concurrency limit, retries)          │
-                    │   ├─ Graders (deterministic; LLM judge later)             │
-                    │   └─ Comparer + Reporter (R3, R4)                         │
-                    │   │                                                       │
-                    │   │ SUT adapter (HTTP)                                    │
-                    └───┼───────────────────────────────────────────────────────┘
-                        ▼
-              System under test (AI Second Brain, separate app)
-                        │ every model call
-                        ▼
-                    ┌───────────────── Gateway module (HTTP server) ───────────┐
-                    │  Auth (tenant) → Cache lookup → Provider client → Trace  │
-                    └───┬───────────────────────────────────────────────────────┘
-                        ▼
-              LLM providers (Gemini, …)
-
- Both modules use one PostgreSQL database (+ pgvector), each owning its own tables.
-```
-
-### Responsibilities and boundaries
 
 | Part | Responsibility | Boundary |
 |---|---|---|
-| **CLI** | Parse commands (`run`, `compare`), print results, return exit codes for CI | Calls the harness module's public functions only |
-| **Harness: Dataset loader** | Read a dataset file, validate it with a schema, store it as an immutable version | Owns `datasets`, `dataset_versions`, `test_cases` |
-| **Harness: Runner** | Create a run, execute N × T trials with a concurrency limit, retry transient errors, record results | Owns `runs`, `trials`; calls the SUT only through the SUT adapter |
-| **Harness: Graders** | Turn a trial output into pass/fail plus a reason | Pure functions; owns `grader_results` |
-| **Harness: Comparer / Reporter** | Paired comparison, confidence intervals, regression list, report file | Reads runs; writes report files |
-| **SUT adapter** | Send a test case to the system under test and normalize its answer | Explicit HTTP contract (§5.5.2); the harness treats the SUT as a black box |
-| **Gateway** | Proxy model calls: tenant auth, cache, provider call, trace record | OpenAI-compatible HTTP contract (§5.5.3); owns `tenants`, `gateway_calls`, `cache_entries` |
-| **PostgreSQL + pgvector** | Durable storage, transactions, vector similarity search | Accessed only through each module's data layer |
-| **External: system under test** | The application being measured (AI Second Brain) | Separate application; must implement the SUT contract |
-| **External: LLM providers** | Generate answers and embeddings | Reached only through the gateway |
+| **HTTP API** | Parse and validate requests (Zod); authenticate; map every error to the OpenAI error format; assign a request ID | The only entry point for clients; calls modules through their interfaces |
+| **Tenants** | Store tenants, hashed API keys and policy (allowed models, strategy, default and tool models, budget) | Owns `tenants`; exposes `authenticate(key)` and `getPolicy(tenantId)` |
+| **Router** | Turn a request plus a policy into a decision: model, reason and timings | Pure module. Uses the ports `Embedder`, `NeighbourIndex` and `JevClient`; has no knowledge of HTTP or SQL |
+| **Providers** | Call the LLM provider with a timeout and retries; classify errors; return text and token usage | `ProviderAdapter` interface (Strategy pattern); a factory picks the implementation. Real: OpenRouter. Test: fake provider |
+| **Traces & pricing** | Write one trace per request; compute cost from a dated price table | Owns `gateway_calls` and `model_prices` |
+| **Harness + CLI** | Datasets, response matrix, strategy comparison, CI gate, kNN training examples | Owns `datasets`, `test_cases`, `matrices`, `matrix_cells`, `router_examples`, `reports`. Calls models **through the gateway** with pinned models, and calls the router module directly for offline scoring |
+| **Dashboard** | Read-only API with aggregates, plus a small React UI | Reads through views; writes nothing |
+| **External: OpenRouter** | One API key, many models | Reached only through the Providers module |
+| **External: embedding model and Jev** | Inputs for the kNN and Jev strategies | Behind ports. Each call has its own time limit, and a failure triggers the fallback |
 
-## 5.3 Data model
+Two design choices follow from the evidence review. First, the harness sends its model calls through the gateway as its own tenant (`harness`). The experiment then reuses the real adapters, retries and pricing, and every experiment call shows up in the traces. Second, strategies are scored **offline** against a stored response matrix instead of live traffic (ADR-0004).
 
-```
-datasets ──< dataset_versions ──< test_cases
-variants
-runs  (variant × dataset_version) ──< trials (test_case × attempt) ──< grader_results
-tenants ──< gateway_calls        (optionally linked to a run / trial)
-tenants ──< cache_entries
+## 5.2 Data model
+
+```mermaid
+erDiagram
+    TENANTS ||--o{ GATEWAY_CALLS : makes
+    MODEL_PRICES ||--o{ GATEWAY_CALLS : "prices (version)"
+    DATASETS ||--o{ DATASET_VERSIONS : has
+    DATASET_VERSIONS ||--o{ TEST_CASES : contains
+    DATASET_VERSIONS ||--o{ MATRICES : "answered in"
+    MATRICES ||--o{ MATRIX_CELLS : has
+    TEST_CASES ||--o{ MATRIX_CELLS : "answered by model"
+    MATRICES ||--o{ ROUTER_EXAMPLES : "labels from"
+    MATRICES ||--o{ REPORTS : "scored in"
 ```
 
 | Entity | Essential fields | Why it matters |
 |---|---|---|
-| `datasets` | id, name | Groups versions of the same test set |
-| `dataset_versions` | id, dataset_id, version, content_hash, frozen | Fair comparison requires identical test data |
-| `test_cases` | id, dataset_version_id, external_id, input (JSONB), expected (JSONB) | One exam question with its answer key |
-| `variants` | id, name, config (JSONB), config_hash | Exactly what was tested: prompt, model, retrieval and gateway settings |
-| `runs` | id, variant_id, dataset_version_id, trials_per_case, status, started_at, finished_at, summary (JSONB) | One execution of the exam |
-| `trials` | id, run_id, test_case_id, attempt_no, status, output (JSONB), latency_ms, error | One attempt at one question |
-| `grader_results` | id, trial_id, grader, passed, reason | Why a trial passed or failed |
-| `tenants` | id, name, api_key_hash | Isolation of clients in the gateway |
-| `gateway_calls` | id, tenant_id, run_id?, trial_id?, request_id, model, input_tokens, output_tokens, cost_usd, latency_ms, upstream_latency_ms, cache_status, request / response (JSONB, redacted) | The trace: what was asked, what it cost, how long it took |
-| `cache_entries` | id, tenant_id, request_type, model, prompt_text, embedding (vector), response (JSONB), hit_count, expires_at | Exact and semantic cache |
+| `tenants` | id, name, api_key_hash, allowed_models[], strategy, strategy_config (JSONB), default_model, tool_model, budget_usd (R10) | Isolation and per-tenant routing policy |
+| `model_prices` | model, price_version, input_per_mtok, cached_input_per_mtok, output_per_mtok, valid_from | Prices change. Every cost must be traceable to the price list used |
+| `gateway_calls` (trace) | id, request_id (unique), tenant_id, session_id?, requested_model, chosen_model, strategy, decision_reason, router_local_ms, router_external_ms, upstream_ms, total_ms, attempts, input_tokens, cached_tokens, output_tokens, cost_usd, price_version, status, error_code, created_at | R3, the dashboard (R8) and the Q1/Q2 measurements |
+| `datasets`, `dataset_versions` | name; version, content_hash, frozen | A fair comparison needs identical test data |
+| `test_cases` | id, dataset_version_id, external_id, split (`train` / `eval`), input (JSONB), expected (JSONB) | One question with its answer key; the split prevents data leakage |
+| `matrices` | id, dataset_version_id, model_list[], price_version, status | One response matrix: a fixed dataset, models and prices |
+| `matrix_cells` | matrix_id, test_case_id, model, answer, passed, grader_reason, tokens, cost_usd, latency_ms, status | One model's graded answer to one case |
+| `router_examples` | id, matrix_id, test_case_id, embedding vector(384), label (`cheap_ok` / `needs_strong`), embedding_model | Training data for the kNN strategy |
+| `reports` | id, matrix_id, strategy, config_hash, seed, results (JSONB), created_at | Reproducible experiment results (Q3) |
 
-Status values: run `running | completed | completed_with_errors | failed`; trial `pending | succeeded | error`.
+Status values: trace `succeeded | failed`; matrix `building | complete | complete_with_errors`; cell `ok | error`.
 
-### Invariants (rules that must always hold)
+### Invariants
 
 | # | Invariant | How it is enforced |
 |---|---|---|
-| I1 | A dataset version that has been used by a run is never modified | `frozen = true` on first use; updates rejected; new content creates a new version |
-| I2 | Every trial's test case belongs to the run's dataset version | Checked when trials are created; foreign keys |
-| I3 | There is at most one trial per (run, test case, attempt) | `UNIQUE (run_id, test_case_id, attempt_no)`: a retried write cannot create a duplicate (idempotent write) |
-| I4 | Trials with status `error` are excluded from the quality score and counted separately | Score computation filters by status |
-| I5 | Runs are compared only on the same dataset version | Comparer refuses otherwise (R3) |
-| I6 | A cache lookup never returns another tenant's entry | Every cache query filters by `tenant_id`; tested explicitly |
-| I7 | A completed run has exactly N × T trials | Checked when the run is finalized |
+| I1 | Exactly one trace per client request | `request_id` is unique. The trace is written on every exit path (success and failure) before the response is sent |
+| I2 | The chosen model is always in the tenant's `allowed_models` | Checked when the policy is saved and again after every decision. A violation counts as a router failure and triggers the fallback |
+| I3 | A dataset version that a matrix has used is never modified | `frozen = true` on first use. New content creates a new version |
+| I4 | At most one cell per (matrix, case, model) | `UNIQUE (matrix_id, test_case_id, model)`. Building or resuming a matrix is idempotent and never pays twice for the same cell |
+| I5 | Strategies are compared only within one matrix | The comparer receives a single `matrix_id`. Comparing across matrices is refused |
+| I6 | kNN training examples never come from `eval` cases | Examples are built only from `split = 'train'`. A test asserts that the two sets do not overlap |
+| I7 | Every cost can be recomputed | The trace stores the token counts and `price_version`; cost = tokens × prices of that version |
+| I8 | A tenant never sees another tenant's data | Every query on tenant data filters by `tenant_id`; an isolation test covers it |
 
-## 5.4 Core feature end to end: R1, run a variant on a dataset version
+## 5.3 Core feature end to end: a chat request with `model: "auto"` (R4)
 
 ### Normal flow
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client app
+    participant A as HTTP API
+    participant T as Tenants
+    participant R as Router
+    participant X as Embedder / Jev
+    participant P as Provider adapter
+    participant O as OpenRouter
+    participant L as Traces
+
+    C->>A: POST /v1/chat/completions {model:"auto", messages}
+    A->>A: validate body (Zod), assign request_id
+    A->>T: authenticate(key), getPolicy(tenant)
+    T-->>A: policy
+    A->>R: decide(request, policy)
+    alt request has tools
+        R-->>A: {model: tool_model, reason: "rule:tools"}
+    else normal request
+        R->>X: embed / ask Jev (only if the strategy needs it, time-limited)
+        X-->>R: vector / probabilities
+        R-->>A: {model, reason, router timings}
+    end
+    A->>P: chat(model, messages, timeout)
+    P->>O: HTTP request
+    O-->>P: answer + token usage
+    P-->>A: normalized response
+    A->>L: write trace (tokens, cost, timings, status)
+    A-->>C: 200 OpenAI-format response + X-Tollgate-Model, X-Tollgate-Request-Id
+```
+
 | Step | Interaction | Result |
 |---|---|---|
-| 1 | Engineer runs `tollgate run --dataset squad-mini@v1 --variant prompt-v2 --trials 3` | CLI validates the arguments |
-| 2 | Dataset loader loads version `v1` and freezes it (I1) | N test cases available |
-| 3 | Runner creates a `run` with status `running` and N × T `pending` trials | Plan of work stored before any call (restartable) |
-| 4 | Runner executes trials with a concurrency limit (e.g. 5): for each trial, the SUT adapter sends `POST /ask` to the system under test | The SUT answers; its model calls go through the gateway and are traced |
-| 5 | Runner stores each output; graders grade it (retrieval hit@k, answer match, correct refusal) | `trials` → `succeeded`, `grader_results` stored |
-| 6 | When all trials are finished, the runner computes the summary and sets the final status | Run `completed`; CLI prints the score and the run ID |
+| 1–2 | The client sends a request; the API validates the body | An invalid body gets 400 at once, with no upstream call |
+| 3–4 | The key is checked and the tenant's policy is loaded | An unknown key gets 401 |
+| 5–9 | The router applies the fixed tool rule, then the tenant's strategy | Decision with model, reason (e.g. `knn:cheap_ok(k=7, 5/7)`) and local and external timings |
+| 10–13 | The adapter calls OpenRouter with a timeout | Answer and token usage |
+| 14 | The trace is written | One row per request (I1); cost from the current price version (I7) |
+| 15 | The response returns to the client | The body is unchanged in OpenAI format; the headers show the chosen model and the request ID |
 
-### Important failure path: the system under test times out
+**Strategies (R4).**
+- **Rules:** thresholds on simple features such as prompt length, number of messages and keywords. Configured per tenant; no external calls.
+- **kNN:**
+  1. embed the last user message;
+  2. find the k nearest `router_examples` (cosine distance, ADR-0005);
+  3. if the share of `needs_strong` labels is at least a threshold θ, choose the strong model, otherwise the cheap one.
+
+  k and θ are tuned on the `train` split only.
+- **Jev:** send the last user message with one typed question, such as "can a small model answer this correctly?" with options `yes` / `no`. Choose the cheap model if P(yes) ≥ θ.
+- **Session pinning (R11, Should):** if `X-Session-Id` was seen in the last hour, reuse that session's model and skip the strategy.
+
+### Failure path 1: the strategy fails (fail-open)
 
 | Step | Interaction | Result |
 |---|---|---|
-| 4a | `POST /ask` exceeds the timeout (e.g. 30 s) or returns 5xx | Adapter raises a *transient* error |
-| 4b | Runner retries up to 2 times with exponential backoff | If a retry succeeds, the flow continues normally |
-| 4c | All retries fail | Trial stored with status `error` and the error message; **not** graded as a wrong answer (I4) |
-| 6' | Run finishes with at least one error trial | Run status `completed_with_errors`; report lists error trials separately |
+| 6a | The Jev or embedding call exceeds its time limit (e.g. 300 ms) or returns an error, or the decision names a model outside `allowed_models` (I2) | The router catches the failure and returns `{model: default_model, reason: "fallback:<cause>"}` |
+| 10–15 | The normal flow continues with the default model | The client gets a normal answer. The trace shows the fallback, and the dashboard counts fallbacks per strategy |
 
-Other failure paths (summary): a malformed dataset file is rejected at step 2, before any call (Zod schema validation). If the SUT is unreachable for every trial, the run ends `failed` with an infrastructure reason. A crash of the harness process leaves `pending` trials that can be resumed, and I3 prevents duplicate trials.
+A helper component must not break the client's request, so the router fails *open*.
 
-## 5.5 Interface contracts
+### Failure path 2: the provider fails (no false success)
 
-### 5.5.1 CLI
+| Step | Interaction | Result |
+|---|---|---|
+| 11a | OpenRouter times out, or returns 429 or 5xx | The adapter classifies the error as retryable and retries up to 2 more times with exponential backoff and jitter (R2) |
+| 11b | A retry succeeds | The flow continues; the trace records `attempts = 2` or `3` |
+| 11c | All attempts fail, or the error is not retryable (e.g. 400) | The API returns 502/504 (or 400) in OpenAI error format with the request ID. The trace is written with `status = failed` and `error_code` |
 
-| Item | Specification |
-|---|---|
-| Operation | `tollgate run --dataset <name>@<version> --variant <name> [--trials T] [--concurrency C]` |
-| Success | Exit code 0; prints run ID, score, number of error trials |
-| Expected failures | Exit code 2: invalid arguments or dataset; exit code 3: SUT unreachable (run `failed`) |
-| Unexpected failure | Exit code 1 with a short message; full details in the log |
+**Other failures, in brief.** If the database is unavailable during authentication, the API returns 503: it fails *closed*, because an unauthenticated request must never be served. If the trace write fails after a successful answer, the answer is still returned and the error is logged with the request ID. Losing one trace row is better than failing a request the user has already paid for. This is a known exception to I1, and an alert counts it.
 
-### 5.5.2 SUT adapter contract (what the system under test must implement)
+## 5.4 Interface contracts
 
-| Item | Specification |
-|---|---|
-| Operation | `POST /ask` |
-| Request | `{ "question": string, "case_id": string, "run_id": string }` (IDs are forwarded to the gateway for trace linking) |
-| Success (200) | `{ "answer": string, "retrieved_document_ids": string[], "refused": boolean }` |
-| Expected failures | `400` invalid input; `503` dependency unavailable; timeout. Timeouts and 5xx are retried, 4xx are not |
-| Unexpected failure | Treated as a transient error: retry, then trial `error` |
-
-### 5.5.3 Gateway contract
+### 5.4.1 Public HTTP API (R1)
 
 | Item | Specification |
 |---|---|
-| Operation | `POST /v1/chat/completions` (OpenAI-compatible) and `POST /v1/embeddings` |
-| Headers | `Authorization: Bearer <tenant API key>`; optional `X-Run-Id`, `X-Trial-Id`, `X-Request-Type` |
-| Success | Provider-compatible response; header `X-Tollgate-Cache: hit | miss | bypass` |
-| Expected failures | `401` unknown tenant; `429` budget or rate limit exceeded; `502` provider error after retries |
-| Unexpected failure | `500` with a request ID; the trace record stores the error |
-| Side effect | Exactly one `gateway_calls` record per client request |
+| Operation | `POST /v1/chat/completions` |
+| Input | Headers: `Authorization: Bearer <tenant key>`, optional `X-Session-Id`. Body (OpenAI subset): `model` (`"auto"` or an allowed model ID), `messages`, optional `tools`, `temperature`, `max_tokens`, `stream` (Should, R12) |
+| Success | `200` with an OpenAI `chat.completion` object. Headers: `X-Tollgate-Request-Id`, `X-Tollgate-Model`, `X-Tollgate-Reason` |
+| Expected failures | `400 invalid_request`, `401 invalid_api_key`, `403 model_not_allowed`, `429 budget_exceeded` (R10), `502 upstream_error`, `504 upstream_timeout`, `503 service_unavailable`; all in OpenAI error format |
+| Unexpected failure | `500 internal_error` with the request ID. The full stack trace goes only to the server log, never to the client |
 
-## 5.6 Deployment
+Because the body format is OpenAI's, the client integration (R9) is a configuration change: AI Second Brain only sets the base URL, the key and `model: "auto"`.
 
-**Simple starting point:**
-- one codebase with two entry points: the **CLI** (harness) and the **gateway HTTP server**;
-- **PostgreSQL + pgvector** in Docker;
-- **Docker Compose** starts the database and the gateway with one command.
+### 5.4.2 Internal module contracts (TypeScript)
 
-The system under test (AI Second Brain) runs as a separate application configured to send its model calls to the gateway. In CI, GitHub Actions starts the same Compose setup and runs the CLI.
+```ts
+// Router (pure module)
+interface RoutingInput { lastUserMessage: string; messageCount: number; hasTools: boolean; sessionId?: string }
+interface Decision { model: string; reason: string; localMs: number; externalMs: number }
+interface RoutingStrategy { readonly name: "rules" | "knn" | "jev"; decide(input: RoutingInput, policy: TenantPolicy): Promise<Decision> }
 
-**Reasons that would justify more complexity** (not present now): a measured bottleneck in the gateway, or a need to deploy the gateway independently for real users.
+// Ports the router depends on (implemented outside it)
+interface Embedder { embed(text: string, signal: AbortSignal): Promise<number[]> }
+interface NeighbourIndex { nearest(vector: number[], k: number): Promise<{ label: "cheap_ok" | "needs_strong"; distance: number }[]> }
 
-## 5.7 Decision records (summaries)
+// Providers (Strategy + Factory)
+interface ProviderAdapter {
+  chat(req: ChatRequest, opts: { timeoutMs: number }): Promise<ProviderResult> // throws ProviderError { retryable: boolean, code }
+}
+```
+
+### 5.4.3 Harness CLI (R5–R7)
+
+| Command | What it does | Exit codes |
+|---|---|---|
+| `tollgate matrix build --dataset <name>@<ver> --models <a,b>` | Each model answers each case through the gateway; cells are graded and stored; resumable (I4) | 0 complete; 2 invalid input; 3 infrastructure |
+| `tollgate compare --matrix <id> --strategies rules,knn,jev [--seed N]` | Scores the strategies and the three baselines offline; writes a report | 0; 2 |
+| `tollgate gate --matrix <id> --baseline <report>` | R7: fails if accuracy drops significantly against the baseline report | 0 pass; 1 quality regression; 3 infrastructure, never a silent pass |
+
+## 5.5 Technical trade-off: where the kNN search runs
+
+The kNN strategy must find the nearest training examples within Q2's local budget (≤ 10 ms at p95). The expected workload is up to about 5,000 examples of 384 dimensions per model pair.
+
+| Criterion | A: pgvector query in PostgreSQL | B: in-memory index in the gateway process |
+|---|---|---|
+| Required operations | Exact or HNSW k-nearest search in SQL; same store as the examples | Brute-force cosine distance over an array: at 5,000 × 384 that is about 2 million multiply-adds per query |
+| Team and delivery | One source of truth; no syncing; teaches vector search in Postgres | Simple code, but needs loading at startup and reloading after retraining |
+| Operations | One database round-trip per decision | Memory per process; each instance must reload after an update |
+| Evidence | **Spike test (milestone 1):** 5,000 random vectors, 1,000 queries, measure p95 | The same spike, in process |
+
+**Decision:** A, pgvector (ADR-0005). It keeps one source of truth, and it is the main reason the database includes pgvector now that the semantic cache has been cut. If the spike shows p95 above 10 ms, switch to B behind the same `NeighbourIndex` port. No other code changes, because the router only knows the interface.
+
+## 5.6 Decision records
 
 | ADR | Decision | Main reason | Cost we accept | Reconsider when |
 |---|---|---|---|---|
-| 0001 | PostgreSQL + pgvector | Statistics (SQL), transactions (budgets, idempotent writes), vector search for the semantic cache, all in one database | Less flexible than a document store; vector search less specialized than a dedicated vector DB | Vector search becomes a measured bottleneck |
-| 0002 | Modular monolith | Solo developer, small load; simple deployment and debugging; clear module boundaries keep the option to split later | Modules share one database and one release cycle | A module needs independent scaling or deployment |
-| 0003 | The harness treats the SUT as a black box over HTTP | The harness works with any system that implements `/ask`; no coupling to the SUT's internals | An HTTP contract must be implemented in the SUT | — |
+| 0001 | PostgreSQL + pgvector | SQL for statistics, transactions for budgets, vector search for kNN, one database | Migrations and schema discipline | Vector search becomes a measured bottleneck |
+| 0002 | Modular monolith | Solo developer, low load; simple deployment; boundaries kept | One release cycle for all modules | A module needs independent scaling |
+| 0003 | ~~The harness calls the system under test over HTTP~~ | Superseded by 0004 | — | — |
+| **0004** | Strategies are scored offline on a stored response matrix; models are called through the gateway | Paired comparison, budget (each cell is paid once), reproducibility | The matrix ages as models and prices change, so every matrix is dated | Live A/B traffic becomes available |
+| **0005** | kNN neighbour search in pgvector, behind a port | One source of truth; swappable | A database round-trip per decision | The spike shows p95 above 10 ms |
 
-Full ADRs are in `docs/adr/`.
+The full ADRs are in `docs/adr/`.
+
+## 5.7 Deployment
+
+- **Local and CI.** Docker Compose starts three services:
+  - `db`: PostgreSQL with pgvector;
+  - `gateway`: the Node server, which also serves the built React dashboard;
+  - `harness`: the same image, started with the CLI entry point.
+
+  One command, `docker compose up`, starts everything. GitHub Actions uses the same Compose file.
+- **Cloud demo.** The same image runs on a low-cost container host with managed PostgreSQL. Secrets (OpenRouter and Jev keys) come only from environment variables and are never committed.
+- **CI pipeline.**
+  1. Lint and unit tests.
+  2. Integration tests against the gateway with the fake provider.
+  3. The gate job: scores the changed strategy on the stored smoke matrix, a JSON fixture in the repository that includes precomputed embeddings. The job makes no paid model calls and fails closed (exit 3) if a required external call, such as Jev, is unavailable.
 
 ## 5.8 How the design supports acceptance tests and experiments
 
-- **Mock system under test.** A tiny fake SUT with predefined answers makes R1–R3 tests deterministic. It is used for injected-regression tests (R3, R4).
-- **Mock provider** behind the gateway: used for the gateway overhead measurement (Q3) and for failure injection (timeouts, 5xx).
-- **Recorded model responses** (cache in "replay" mode) make re-runs reproducible (Q1) and free.
-- **Versioned datasets and variant `config_hash`** ensure every result can be traced back to exactly what was tested.
-- **Trace records linked to runs and trials** (`X-Run-Id`, `X-Trial-Id`) connect quality results with cost and latency: the basis of the RQ4 experiment.
+- **Fake provider.** A scripted provider adapter answers instantly and can be told to time out or fail N times. It drives the R2 retry tests, the R4 routing tests and the Q1 overhead measurement.
+- **Routing fixtures.** Fixture prompts with known expected models, together with stub `Embedder`, `NeighbourIndex` and `JevClient` ports, make R4 deterministic. A stub that times out tests failure path 1.
+- **Synthetic matrix.** 100 cases in which the cheap model is correct on 60 known ones. It checks the R6 report against a hand calculation.
+- **Timing fields in the trace.** `router_local_ms`, `router_external_ms`, `upstream_ms` and `total_ms` give Q1 and Q2 directly from SQL, with no separate instrumentation.
+- **Reproducibility.** Frozen dataset versions (I3), dated prices (I7), a fixed random seed and a train/eval split (I6) mean a report can be re-run byte for byte (Q3).
+- **Experiment.** One matrix is built from the public datasets; rules, kNN and Jev are compared with always-cheap, always-strong and random-at-matched-share, each with paired 95% bootstrap confidence intervals. The router's own latency and cost are reported next to quality.
 
-### Exit check: where does R1 become executable behaviour?
+## 5.9 Exit check: where does the most important requirement become executable behaviour?
 
-**Component:** Harness Runner. **Contract:** CLI `tollgate run` (§5.5.1) and SUT `POST /ask` (§5.5.2). **Tests:**
-1. With the mock SUT and a 3-case dataset, `run --trials 2` stores exactly 6 trials and the expected score.
-2. With the mock SUT configured to time out on one case, that case's trials are `error`, the score excludes them, and the run is `completed_with_errors`.
+- **Requirement:** R4, routing for `model: "auto"`.
+- **Responsible component:** the Router module. Its `RoutingStrategy.decide()` contract (§5.4.2) is called by the HTTP API (§5.4.1).
+- **Test:** an integration test that starts the gateway with the fake provider and stubbed ports. It sends the routing fixtures and then queries `gateway_calls`. It asserts:
+  - the chosen model and reason for each fixture;
+  - `rule:tools` for requests with tools;
+  - `fallback:jev_timeout` with a successful 200 when the Jev stub times out.
 
-## 5.9 Open questions
+## 5.10 Open questions
 
-- Concurrency default and timeouts: to be tuned against the SUT and the API budget.
-- Exact statistical method for R3/R4 (bootstrap vs. paired test): next version of this document.
-- How AI Second Brain exposes `retrieved_document_ids` (may require a small change in the SUT).
+- **Where embeddings are computed.** Options: an embedding API (a network call of about 50–200 ms) or a small local model in the Node process (about 384 dimensions, no network). This decides whether kNN meets Q2 end to end. It will be measured in the spike together with ADR-0005.
+- **The Jev question format.** The exact question and options, and the latency measured from Israel.
+- **Streaming (R12).** How to read token usage from a streamed answer from OpenRouter, so that traces stay correct.

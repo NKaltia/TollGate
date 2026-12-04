@@ -15,7 +15,9 @@ An ADR is a short document that records one important decision: the context, the
 |---|----------|--------|
 | [0001](0001-database-postgresql.md) | Database: PostgreSQL + pgvector | Accepted |
 | [0002](0002-modular-monolith.md) | Architecture style: modular monolith | Accepted |
-| [0003](0003-sut-black-box-http.md) | Harness treats the SUT as a black box over HTTP | Accepted |
+| [0003](0003-sut-black-box-http.md) | Harness treats the SUT as a black box over HTTP | Superseded by 0004 |
+| [0004](0004-offline-strategy-scoring.md) | Strategies are scored offline on a stored response matrix | Accepted |
+| [0005](0005-knn-search-pgvector.md) | kNN neighbour search in pgvector, behind a port | Accepted (spike pending) |
 
 ## Template
 

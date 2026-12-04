@@ -142,13 +142,13 @@ The router is written as a pure module with no HTTP code inside, so it could lat
 | 1 | [Project definition](docs/01-project-definition.md) | Draft v1, being updated for the routing focus |
 | 2 | [Evidence review: research and existing solutions](docs/02-evidence-review.md) | Draft v2 (routing focus) |
 | 4 | [Requirements: testable MVP scope](docs/04-requirements.md) | Draft v2 (routing focus, reduced scope) |
-| 5 | [Detailed design](docs/05-detailed-design.md) | Draft v0, being updated for the routing focus |
+| 5 | [Detailed design](docs/05-detailed-design.md) | Draft v1 (routing focus) |
 | — | [Roadmap and milestones](docs/ROADMAP.md) | v1 |
 | — | [Course deliverables tracker](docs/COURSE_DELIVERABLES.md) | Ongoing |
 | — | [Architecture Decision Records](docs/adr/README.md) | Ongoing |
 | — | [Learning log](docs/learning/LEARNING_LOG.md) | Ongoing |
 
-> **Note on the focus change.** An earlier version of this project made semantic-cache safety the main research question. After the supervisor's feedback, the focus moved to **comparing routing strategies**. This connects the gateway (the product), the router (the main mechanism) and the evaluation harness (the instrument and source of training data) into one story. Documents 1 and 5 still partly describe the earlier focus and are being updated.
+> **Note on the focus change.** An earlier version of this project made semantic-cache safety the main research question. After the supervisor's feedback, the focus moved to **comparing routing strategies**. This connects the gateway (the product), the router (the main mechanism) and the evaluation harness (the instrument and source of training data) into one story. Document 1 still partly describes the earlier focus and is being updated.
 
 ## Status
 

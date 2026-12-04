@@ -25,3 +25,6 @@ PostgreSQL with the pgvector extension, using JSONB columns for trace payloads.
 
 ## How we will know it was right
 Comparison queries and cache lookups meet the latency targets. If vector search becomes a measured bottleneck, revisit.
+
+## Update (2026-12-04)
+The semantic cache was removed from the first version when the project moved to model routing. pgvector is now used for the kNN router's neighbour search ([ADR-0005](0005-knn-search-pgvector.md)). The decision itself is unchanged.
