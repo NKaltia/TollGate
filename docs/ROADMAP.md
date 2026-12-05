@@ -17,12 +17,12 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
 ## M0: Documents, spikes and skeleton *(December)*
 
 - ✅ Course documents 01, 02, 04 and 05 rewritten for the routing focus; one-pager approved.
-- **Spikes** (short time-boxed checks; the code may be thrown away), in this order:
+- **Spikes** (short time-boxed checks; the code may be thrown away), ordered by risk. Only the risky ones run in M0:
   1. one OpenRouter call: confirm that token usage and cost fields come back;
-  2. a mini-matrix (about 50 cases × 2 models): cost per case, the accuracy gap, and the variance needed to size the experiment;
-  3. Jev latency from Israel and a first routing question;
-  4. pgvector k-nearest search on 5,000 vectors (ADR-0005);
-  5. AI Second Brain's chat client switched to an OpenAI-compatible endpoint.
+  2. a mini-matrix (about 50 cases × 2–4 candidate models): cost per case, the accuracy gap, and the variance needed to size the experiment. **The highest-risk check:** without a real gap between the cheap and the strong model no router can show savings. It also picks the model pair and the dataset;
+  3. Jev latency from Israel and a first routing question.
+
+  The low-risk spikes move to M3, right before the work that needs them (see `CONTEXT.md`, 2026-12-05): pgvector search (ADR-0005 already has a fallback behind its port) and the AI Second Brain endpoint switch (a configuration change).
 - **Workflow setup:** the Claude GitHub App for automatic PR review, `gh` login, and the full cycle checked on a tiny PR (`NEXT_STEPS.md` §A).
 - **Repository skeleton:**
   - TypeScript strict, ESLint, Prettier, Vitest;
@@ -36,7 +36,7 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
 - 🟠 Docker Compose; environment variables and secrets; CI basics
 - 🟢 Linter and formatter configuration; tsconfig options
 
-**Done when:** the spike results are written down (in `CONTEXT.md` or ADRs), `docker compose up` starts the database, and CI is green.
+**Done when:** the results of spikes 1–3 are written down (in `CONTEXT.md` or ADRs), `docker compose up` starts the database, and CI is green.
 
 ---
 
@@ -78,6 +78,7 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
 
 ## M3: Router (R4) → runnable version for class 10
 
+- Spikes moved from M0: pgvector k-nearest search on 5,000 vectors (before kNN, ADR-0005); AI Second Brain's chat client switched to an OpenAI-compatible endpoint (before R9).
 - Router module (pure) with ports; the tool rule; fallback to the default model (fail-open).
 - The **rules** strategy first, then **kNN** (`router_examples` built from the train split, pgvector search), then **Jev**.
 - AI Second Brain connected with `model: "auto"` (R9).
@@ -90,7 +91,13 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
 - 🟠 pgvector queries; per-tenant policy
 - 🟢 Other classifiers in the idea bank
 
-**Class 10 demo (minimum):** AI Second Brain answering through Triage with `"auto"` and the rules strategy, the traces visible, and one matrix built. kNN and Jev are added if time allows before the class, otherwise right after.
+**Class 10 target: a walking skeleton** (`CONTEXT.md`, 2026-12-05). The thinnest version that works end to end:
+1. the skeleton and CI; spikes 1–2 (the spike-2 mini-matrix is the first matrix);
+2. the gateway with pinned models: R1 passthrough, R3 traces, basic R2 retries tested with the fake provider;
+3. a router-lite: the tool rule, the **rules** strategy and the fallback;
+4. AI Second Brain answering through Triage with `"auto"` (R9).
+
+The full harness (R5–R7), kNN, Jev and the dashboard come after class 10.
 
 ---
 

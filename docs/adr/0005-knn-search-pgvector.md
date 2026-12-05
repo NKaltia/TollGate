@@ -1,6 +1,6 @@
 # 0005. kNN neighbour search runs in pgvector, behind a port
 
-- Status: Accepted (to be confirmed by a spike test in milestone 1)
+- Status: Accepted (to be confirmed by a spike test in M3, before the kNN strategy is built)
 - Date: 2026-12-04
 
 ## Context

@@ -207,6 +207,7 @@ interface RoutingStrategy { readonly name: "rules" | "knn" | "jev"; decide(input
 // Ports the router depends on (implemented outside it)
 interface Embedder { embed(text: string, signal: AbortSignal): Promise<number[]> }
 interface NeighbourIndex { nearest(vector: number[], k: number): Promise<{ label: "cheap_ok" | "needs_strong"; distance: number }[]> }
+interface JevClient { classify(text: string, options: readonly string[], signal: AbortSignal): Promise<Record<string, number>> } // probability per option
 
 // Providers (Strategy + Factory)
 interface ProviderAdapter {
@@ -231,7 +232,7 @@ The kNN strategy must find the nearest training examples within Q2's local budge
 | Required operations | Exact or HNSW k-nearest search in SQL; same store as the examples | Brute-force cosine distance over an array: at 5,000 × 384 that is about 2 million multiply-adds per query |
 | Team and delivery | One source of truth; no syncing; teaches vector search in Postgres | Simple code, but needs loading at startup and reloading after retraining |
 | Operations | One database round-trip per decision | Memory per process; each instance must reload after an update |
-| Evidence | **Spike test (milestone 1):** 5,000 random vectors, 1,000 queries, measure p95 | The same spike, in process |
+| Evidence | **Spike test (M3, before kNN is built):** 5,000 random vectors, 1,000 queries, measure p95 | The same spike, in process |
 
 **Decision:** A, pgvector (ADR-0005). It keeps one source of truth, and it is the main reason the database includes pgvector now that the semantic cache has been cut. If the spike shows p95 above 10 ms, switch to B behind the same `NeighbourIndex` port. No other code changes, because the router only knows the interface.
 

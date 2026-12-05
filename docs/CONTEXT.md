@@ -21,6 +21,17 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 
 ## Decision log
 
+### 2026-12-05: Walking skeleton for class 10; binary routing; working style
+- **Class 10 target is a walking skeleton,** not all of M0–M3: skeleton and CI, spikes 1–2, a gateway with traces and basic retries, a router-lite (tool rule, rules strategy, fallback), and AI Second Brain through Triage. List in `ROADMAP.md` (M3). Reasons: about 20–28 working hours remain before class 10, alongside other courses; a thin end-to-end system is also easier to understand while it is small. The harness, kNN, Jev and the dashboard follow after class 10. What the course expects at class 10 is to be confirmed with the supervisor.
+- **Routing stays binary (cheap / strong).** Routing across three or four model tiers goes to the idea bank: it would change the labels, the baselines and kNN. Spike 2 may still try 3–4 candidate models and 2–3 datasets, to choose the best pair.
+- **Supervisor notes** (questions and reports for meetings) are kept in Nikita's private Notion, not in this public repository.
+- **Working style with the mentor** (simpler words, short messages, flexible sessions, teaching architecture, system design and interview topics along the way, light English practice) is recorded in `CLAUDE.md` and `.cursor/rules/00-mentor.mdc`.
+
+### 2026-12-05: Spikes ordered by risk; class dates estimated
+- **Only the risky spikes stay in M0:** the OpenRouter call, the mini-matrix and Jev. The mini-matrix is the highest risk: if the cheap and the strong model barely differ on the chosen dataset, no router can show savings. It also picks the model pair and the dataset, so it runs before any gateway code exists, as a throwaway script.
+- **pgvector search and the AI Second Brain endpoint switch move to M3,** right before kNN and R9. Both are low risk: ADR-0005 already has a fallback behind the `NeighbourIndex` port, and the client switch is a configuration change. Checking them at the last responsible moment saves M0 time for the risky checks.
+- **Class dates:** classes are weekly on Wednesdays, and class 7 is on 2026-12-09, so class 10 (runnable version) is around 2026-12-30. That leaves about three and a half weeks; the class-10 scope must be checked against that.
+
 ### 2026-12-05: Renamed to Triage; new competitor found
 - **The project is renamed from Tollgate to Triage**, and the repository to `llm-triage`.
   - The metaphor: assess each request's severity and send it to the right level of care. Simple cases go to the cheap model, hard ones to the strong one. Requests with tools always go to the specialist, and if the assessment fails, the patient is still treated (fallback).
@@ -94,6 +105,7 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 - **Tenant presets:** "save more" or "quality first".
 - **Full LLM-judge validation** against human labels.
 - **The router as an npm library.**
+- **Multi-tier routing:** three or four model levels instead of cheap / strong.
 
 ## What each course lecture asks (Dr. Yair Even-Zohar)
 
@@ -112,4 +124,4 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 - Jev's real latency from Israel, and how to phrase the routing question.
 - Where embeddings are computed: an API, or a small local model.
 - The label for "both models wrong" rows (see above).
-- Calendar dates of classes 6, 8 and 10.
+- Confirm the estimated class dates (weekly on Wednesdays; class 10 around 2026-12-30) and any holiday breaks.

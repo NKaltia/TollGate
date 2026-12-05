@@ -61,4 +61,4 @@ datasets/        (planned) versioned dataset files
 
 ## Current status
 
-Direction approved by the supervisor (one-pager). Course documents 01–05 are rewritten for the routing focus. No implementation code yet; a runnable version is due at class 10. Current milestone: **M0** (spikes and repository skeleton) in `docs/ROADMAP.md`. Open items and checklists: `docs/NEXT_STEPS.md`.
+Direction approved by the supervisor (one-pager). Course documents 01–05 are rewritten for the routing focus. No implementation code yet; a runnable version is due at class 10 (around 2026-12-30); the target for it is a walking skeleton (`docs/ROADMAP.md`, M3). Current milestone: **M0** (spikes and repository skeleton) in `docs/ROADMAP.md`. Open items and checklists: `docs/NEXT_STEPS.md`.

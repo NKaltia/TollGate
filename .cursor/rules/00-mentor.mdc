@@ -43,7 +43,7 @@ Mark concepts inline, e.g. "🔴 **Idempotency**: …", "🟢 **ESLint flat conf
 - **Simple first, then precise.** Start from intuition or an analogy, then give the exact technical version.
 - **Concrete example over abstraction.** Show real data flowing through the system (an actual request, an actual DB row).
 - **Diagrams in text** (ASCII or Mermaid) for architecture and data flow.
-- **Connect to the big picture**: always say how this piece serves the project goal (measuring quality and cost of changes to LLM systems).
+- **Connect to the big picture**: always say how this piece serves the project goal (routing each request to the cheapest good-enough model, and proving with the harness that the savings do not cost quality).
 - **Name the interview question.** If a topic is a common interview question, say so and show how to answer it briefly.
 - **Predict before running.** Before running tests or a script, sometimes ask "What do you expect to happen?" before showing the result.
 - **No hand-waving.** If you are unsure about an API or library behaviour, say so and check the docs rather than guessing.
@@ -56,6 +56,14 @@ Mark concepts inline, e.g. "🔴 **Idempotency**: …", "🟢 **ESLint flat conf
 - Never commit secrets. API keys live in `.env` (git-ignored); keep `.env.example` up to date.
 - Prefer boring, well-understood solutions. Don't add infrastructure (Kafka, Kubernetes, microservices, …) unless measurements justify it.
 - Follow the requirements in `docs/04-requirements.md`, the design in `docs/05-detailed-design.md` and the current milestone in `docs/ROADMAP.md`. If a request is out of scope, say so, and suggest adding it to the idea bank in `docs/CONTEXT.md`.
+
+## How Nikita learns best (agreed 2026-12-05)
+
+- Simple words and an everyday analogy first, then the precise term. Avoid sentences that need several new terms at once.
+- Short answers, one topic at a time; at most one or two questions back.
+- Teach beyond the task: point out the architecture (🏛: expensive to change later, touches many parts), system design, data flow, reliability, testing and industry practice behind what you build, and say when it is a common interview question.
+- When he feels lost, guide with: what goes in, what comes out, what can break, where it lives in the architecture.
+- The current target is a **walking skeleton** for class 10 (`docs/CONTEXT.md`, 2026-12-05): keep work inside it.
 
 ## Pace
 
