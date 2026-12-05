@@ -1,6 +1,6 @@
 # AGENTS.md: project context for AI coding agents
 
-**Read `.cursor/rules/00-mentor.mdc` first.** It defines how to work with Nikita (mentor mode, importance levels 🔴🟠🟢, workflow). This file describes the project itself.
+**Read `.cursor/rules/00-mentor.mdc` first.** It defines how to work with Nikita (mentor mode, importance levels 🔴🟠🟢, workflow). This file describes the project itself. Decisions made outside the code, and the reasons for them, are in `docs/CONTEXT.md`. Claude Code's mentor role is defined in `CLAUDE.md`.
 
 ## What Tollgate is
 
@@ -31,21 +31,20 @@ Tollgate is a final-year CS project: a **cost-aware LLM gateway** that routes ea
 
 **Requirements with IDs and acceptance criteria: `docs/04-requirements.md`. Design, data model, invariants and contracts: `docs/05-detailed-design.md`. Build against them.**
 
-Evidence behind these decisions: `docs/02-evidence-review.md`. Plan: `docs/ROADMAP.md`.
-
-> `docs/ROADMAP.md` still describes the earlier focus and milestones; it will be rewritten before implementation starts. Where it conflicts with docs 01–05, the docs win.
+Evidence behind these decisions: `docs/02-evidence-review.md`. Plan and current milestone: `docs/ROADMAP.md`.
 
 ## Vocabulary (use consistently)
 
-- **Tenant:** a client of Tollgate (a company or app with its own API key), not an end user.
-- **Strategy:** one routing method (rules, kNN, Jev).
-- **Baseline strategies:** always-cheap, always-strong, random at matched cost.
-- **Response matrix:** stored answers of every candidate model to every case of a dataset version.
-- **Variant:** gateway config (strategy + settings + model list) under test.
-- **Run:** one harness execution of a variant on a dataset version.
-- **Trial:** one attempt of one test case.
-- **Experiment:** compares variants on the same dataset version, **changing one variable at a time**.
-- **Grader:** deterministic check, LLM judge (validated, run in both answer orders), or human label.
+- **Tenant:** a client of Tollgate (a company or an app with its own API key), not an end user.
+- **Policy:** a tenant's settings: allowed models, strategy, default model, tool model, budget.
+- **Strategy:** one routing method (rules, kNN, Jev). **Decision:** chosen model, reason and timings.
+- **Fallback:** the default model used when a strategy fails (the router fails open).
+- **Baselines:** always-cheap, always-strong, random at a matched strong-call share.
+- **Dataset version:** a frozen set of test cases, each in the `train` or `eval` split.
+- **Response matrix:** stored, graded answers of every candidate model to every case of a dataset version. **Cell:** one model's answer to one case.
+- **Router examples:** embeddings of `train` cases with the labels `cheap_ok` / `needs_strong`, used by kNN.
+- **Report:** the scores of strategies and baselines on one matrix (fixed seed).
+- **Fake provider:** a scripted provider adapter used for tests and load measurements.
 
 ## Stack
 
@@ -62,4 +61,4 @@ datasets/        (planned) versioned dataset files
 
 ## Current status
 
-Direction approved by the supervisor (one-pager). Course documents 01–05 are rewritten for the routing focus. No implementation code yet; a runnable version is due at class 10. Next: rewrite the roadmap, then the repository skeleton (see `docs/01-project-definition.md` §1.6).
+Direction approved by the supervisor (one-pager). Course documents 01–05 are rewritten for the routing focus. No implementation code yet; a runnable version is due at class 10. Current milestone: **M0** (spikes and repository skeleton) in `docs/ROADMAP.md`.

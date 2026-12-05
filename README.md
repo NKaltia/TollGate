@@ -5,7 +5,7 @@
 *Tollgate is a working name.*
 
 Final-year B.Sc. Computer Science project, Afeka College of Engineering.
-Author: Nikita Kaltia · Supervisor: Yair
+Author: Nikita Kaltia · Supervisor: Dr. Yair Even-Zohar
 
 📄 One-page overview (approved by the supervisor): [PDF](docs/one-pager/Tollgate-one-pager.pdf)
 
@@ -29,7 +29,7 @@ Tollgate has two parts that work together.
   2. It produces a **cost-vs-quality report** for each routing strategy.
   3. It acts as a **CI gate** that blocks a change which significantly lowers quality.
 
-The gateway saves money, and the harness shows what that saving costs in quality.
+The gateway saves money, and the harness shows what that saving costs in quality. A small **React dashboard** shows spend, savings, routing decisions and experiment results. The author's RAG app, **AI Second Brain**, is connected as a real client.
 
 ## Architecture
 
@@ -58,18 +58,19 @@ flowchart LR
 - **Provider adapters.** They translate between the OpenAI format and each provider's API, and handle timeouts and retries.
 - **Trace & cost log.** It records every call so that costs and decisions can be inspected and evaluated.
 
-The system is built as a **modular monolith** ([ADR-0002](docs/adr/0002-modular-monolith.md)) on **PostgreSQL + pgvector** ([ADR-0001](docs/adr/0001-database-postgresql.md)). The harness treats the system under test as a black box over HTTP ([ADR-0003](docs/adr/0003-sut-black-box-http.md)).
+The system is built as a **modular monolith** ([ADR-0002](docs/adr/0002-modular-monolith.md)) on **PostgreSQL + pgvector** ([ADR-0001](docs/adr/0001-database-postgresql.md)). Strategies are scored offline against a stored response matrix ([ADR-0004](docs/adr/0004-offline-strategy-scoring.md)), and kNN search runs in pgvector behind a port ([ADR-0005](docs/adr/0005-knn-search-pgvector.md)).
 
 ## Routing strategies
 
-The research compares these strategies on the same datasets, measuring cost, quality and the router's own overhead (latency and price of the decision):
+The experiment compares these strategies with three baselines (always-cheap, always-strong, random at the same share of strong-model calls) on the same response matrix, measuring quality, cost and the router's own overhead:
 
 | # | Strategy | Idea |
 |---|----------|------|
 | 1 | **Rules** | Hand-written rules on simple features, such as request length and keywords. This is the baseline. |
-| 2 | **Learned classifier** | kNN or logistic regression on request embeddings, trained on labels produced by the evaluation harness ("was the cheap model good enough for this request?"). |
+| 2 | **kNN** | Find the most similar labelled past questions (by embedding) and let them vote: did the cheap model handle them? Labels come from the evaluation harness. |
 | 3 | **Jev zero-shot classifier** | A ready-made classifier that picks from predefined options without training on our data. |
-| 4 | **Cascade** *(if time allows)* | Try the cheap model first and escalate to a stronger one when the answer looks unreliable. |
+
+If a strategy fails (e.g. a timeout), the request still succeeds with the tenant's default model. Other strategies, such as a cascade, are in the idea bank ([docs/CONTEXT.md](docs/CONTEXT.md)).
 
 **Requests with tools.** If a request carries a tool list (`tools`), the router's first rule sends it to the model the tenant configured for tool use (by default, the strong model). Automatic routing of agent traffic is future work, so the savings target is mainly tool-free traffic: chat, Q&A and RAG.
 
@@ -91,7 +92,7 @@ new ChatOpenAI({
 
 What the client can choose:
 - **`"auto"` or a fixed model.** With `"auto"` the router decides. With a pinned model, the request passes through and only gets tracing.
-- **Strategy and trade-off per tenant,** for example "save more" or "quality first".
+- **The routing strategy per tenant.**
 - **The model for tool requests.**
 - **Easy exit.** Switching the base URL back disconnects Tollgate.
 
@@ -109,30 +110,21 @@ There is one Docker image, and it can run in two places:
 
 The router is written as a pure module with no HTTP code inside, so it could later be published as a library without changes.
 
-## Scope
+## Scope of the first version
 
 | Priority | Feature |
 |----------|---------|
-| **Must** | OpenAI-compatible gateway with provider adapters (1–3 providers) |
-| **Must** | Router with three strategies: rules, learned classifier, Jev zero-shot |
-| **Must** | Trace & cost log for every call |
-| **Must** | Evaluation harness: datasets, graders, strategy comparison, CI gate |
-| **Should** | Cascade strategy · per-tenant policies |
-| **Could** | Shadow mode (log what the router *would* choose) · exact/semantic response cache · dashboard |
+| **Must** | OpenAI-compatible gateway: tenant keys, retries and timeouts, trace and cost for every call |
+| **Must** | Router: rules, kNN, Jev; fixed rule for tool requests; fallback on failure |
+| **Must** | Evaluation harness: response matrix, strategy report with baselines, CI gate |
+| **Must** | Small React dashboard; AI Second Brain connected as a real client |
+| **Should** | Per-tenant budgets · session-level ("sticky") routing · streaming |
 
-**Out of scope:** training large models, automatic routing of tool requests, multi-region deployment.
+Everything else (cascade, response cache, shadow mode, Hebrew/Russian evaluation, more providers, …) is in the **idea bank** and may be added if time allows. Full requirements: [docs/04-requirements.md](docs/04-requirements.md).
 
-## Research questions
+## Research question
 
-- Which routing strategy gives the best **cost vs. quality** trade-off on a given workload?
-- How much labelled evaluation data does a learned router need?
-- What does the routing decision itself cost in latency and money?
-- *Optional:* does routing quality hold for Hebrew and Russian, not only English? Cheap models are often weaker in these languages, and the same text takes more tokens.
-
-## Open design questions
-
-- **Routing vs. provider prompt caching.** Providers cache the repeated start of a prompt (system prompt, tool list) separately for each model, and cached input is much cheaper. Switching models between requests of one conversation loses that cache, so per-request routing can cost more than it saves. A possible answer is session-level ("sticky") routing when the client sends a session ID.
-- **Our own response cache.** Does it add enough on top of routing and provider caching to be worth measuring?
+Which routing strategy gives the best **cost vs. quality** trade-off on one workload, once the router's own latency and cost are counted? Is a learned (kNN) router actually better than random routing at the same cost?
 
 ## Documents
 
@@ -143,7 +135,8 @@ The router is written as a pure module with no HTTP code inside, so it could lat
 | 2 | [Evidence review: research and existing solutions](docs/02-evidence-review.md) | Draft v2 (routing focus) |
 | 4 | [Requirements: testable MVP scope](docs/04-requirements.md) | Draft v2 (routing focus, reduced scope) |
 | 5 | [Detailed design](docs/05-detailed-design.md) | Draft v1 (routing focus) |
-| — | [Roadmap and milestones](docs/ROADMAP.md) | v1 |
+| — | [Roadmap and milestones](docs/ROADMAP.md) | v2 (routing focus) |
+| — | [Project context and decision log](docs/CONTEXT.md) | Ongoing |
 | — | [Course deliverables tracker](docs/COURSE_DELIVERABLES.md) | Ongoing |
 | — | [Architecture Decision Records](docs/adr/README.md) | Ongoing |
 | — | [Learning log](docs/learning/LEARNING_LOG.md) | Ongoing |
@@ -152,14 +145,20 @@ The router is written as a pure module with no HTTP code inside, so it could lat
 
 ## Status
 
-Planning and design phase. The direction was approved by the supervisor; implementation code has not started yet.
+Course documents 01–05 are done for the routing focus, and the direction was approved by the supervisor. Next come the early checks (spikes) and the repository skeleton. A runnable version is due at class 10. See the [roadmap](docs/ROADMAP.md).
+
+## How the project is worked on
+
+AI tools are part of the method, and their roles are separated:
+- **Cursor.** The author writes the code with AI assistance, following [`AGENTS.md`](AGENTS.md) and the rules in `.cursor/rules/`: small steps, and the important parts are written by the author.
+- **Claude Code.** A senior mentor: it explains concepts, reviews diffs, runs milestone interviews and keeps the learning log ([`CLAUDE.md`](CLAUDE.md)).
+- **The repository is the single source of truth.** Decisions go into ADRs, and context into [`docs/CONTEXT.md`](docs/CONTEXT.md), so every tool and every reader sees the same project.
 
 ## Related work
 
-- **Research:** RouteLLM (ICLR 2025), FrugalGPT (2023).
-- **Products:** OpenRouter Auto Router, Not Diamond.
-- **Gateways:** LiteLLM, Portkey.
+- **Research:** RouteLLM (ICLR 2025), FrugalGPT (2023), kNN routers (2025), LLMRouterBench (2026). See the [evidence review](docs/02-evidence-review.md).
+- **Products and gateways:** LiteLLM, OpenRouter Auto Router, Not Diamond.
 
 ## Planned stack
 
-TypeScript, Node.js, PostgreSQL + pgvector, Docker / Docker Compose, GitHub Actions, OpenRouter and provider APIs.
+TypeScript (strict), Node.js, Express, Zod, Vitest, PostgreSQL + pgvector, React, Docker / Docker Compose, GitHub Actions, OpenRouter.

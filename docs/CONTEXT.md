@@ -1,0 +1,94 @@
+# Project context and decision log
+
+The project's memory. Many decisions were made in conversations: brainstorming, supervisor meetings, lectures. This file records **what was decided and why**, so that any person or AI tool starting fresh has the same context. Newest entries are at the top of the log. Formal technical decisions go into ADRs (`adr/`); this file links to them.
+
+## Why this project exists (the author's goals)
+
+- **Main goal:** use the final project as a **career booster**. Nikita is looking for a student or junior position in backend, full-stack or AI engineering. The project should build practical, sellable skills: system design, production-style backend, reliability, data and metrics, evals, and end-to-end delivery.
+- **Not a goal:** inventing a product nobody has built. Routing gateways already exist (LiteLLM, OpenRouter, Not Diamond). This is a "build your own X" project: understand how such a system works, build one, measure it honestly, and be able to defend every decision.
+- **How it complements the CV:** AI Second Brain (an existing project) already shows an end-to-end RAG product. Tollgate adds platform and infrastructure work, evals and statistics.
+- **Learning is a first-class goal.** Nikita must understand everything he builds. See the mentor rules in `../CLAUDE.md` and `../.cursor/rules/00-mentor.mdc`.
+
+## How the work is organised
+
+| Tool | Role |
+|---|---|
+| **Cursor** | Nikita writes the code here, with AI assistance under `.cursor/rules/` and `AGENTS.md`. 🔴 code is written by Nikita |
+| **Claude Code** | Senior mentor: explains concepts, reviews diffs, runs milestone interviews and quizzes, keeps the learning log (`CLAUDE.md`) |
+| **Claude chat** | Brainstorming and course documents. Its conclusions are copied into this file and into ADRs |
+| **Notion** | Nikita's personal notes in Russian, written in plain language. Not a source of truth for tools |
+| **This repository** | **The single source of truth.** If something important was decided elsewhere, it must be written here |
+
+## Decision log
+
+### 2026-12-05: Roadmap v2; how AI tools are used
+- Roadmap rewritten for the routing focus. Class 10 requires a **runnable version in GitHub**, so the router and the AI Second Brain integration come before the experiment (`ROADMAP.md`).
+- Role split agreed: Cursor for writing code; Claude Code as senior mentor and reviewer. `CLAUDE.md` added.
+- Course grading includes 5% for "use of advanced R&D tools"; this workflow is part of that story.
+
+### 2026-12-04: Scope cut to a buildable core
+- After the evidence review, the open question was "what is our own contribution?". Decision: the project's value is engineering depth plus an honest comparison, not novelty (see "Why this project exists").
+- The first version is cut to five parts: (1) gateway, (2) router with rules, kNN and Jev, (3) harness, (4) a small React dashboard, (5) AI Second Brain as a real client.
+- Everything else moved to the **idea bank** (below).
+- Delivery: Docker Compose locally, plus one cloud demo.
+
+### 2026-12-04: Evidence review changed two decisions
+- **Baselines added:** always-cheap, always-strong, and random at a matched strong-call share. The reasons: a published test found a rule-based router near random, and several published routers fail to beat the best single model.
+- **Session-level (sticky) routing added:** provider prompt caches are model-specific, so switching models in one conversation wastes the cache.
+- Details: `02-evidence-review.md` §2.7.
+
+### 2026-12-04: Design decisions
+- **Offline strategy scoring on a response matrix** (ADR-0004, supersedes ADR-0003). AI Second Brain is an ordinary client of the gateway, not a "system under test" with its own contract.
+- **kNN search in pgvector behind a port** (ADR-0005); a spike will confirm it.
+- **Router behaviour on failure:** the router fails *open* (falls back to the default model), while authentication fails *closed* (503).
+- **kNN labels:**
+  - the cheap model is correct → `cheap_ok`;
+  - the cheap model is wrong and the strong one is correct → `needs_strong`;
+  - both are wrong → *open question*. Candidates: exclude the row from training, label it `needs_strong`, or label it `cheap_ok`. This could become an experiment.
+
+### 2026-11-30: One-pager approved by the supervisor
+- See `one-pager/`. Open questions from it (prompt caching vs. routing, tool requests, our own cache) were resolved in later entries.
+
+### 2026-11-28: Focus moved from semantic caching to model routing
+- The supervisor's feedback: comparing scores is trivial, and the earlier "cache + CI gate" scope felt scattered. He suggested routing requests by complexity, because cost optimisation is a current topic.
+- New story: the gateway is the product, the router is the main mechanism, and the harness is the measuring instrument and the source of training labels.
+- Requests with tools go to a model the tenant configures (default: strong). Automatic routing of agent traffic is future work. The reasons:
+  - cheap models are weaker at tool use;
+  - switching models mid-conversation breaks provider prompt caches.
+
+### 2026-11 (earlier): Foundations
+- PostgreSQL + pgvector (ADR-0001), modular monolith (ADR-0002).
+- Working name Tollgate. The name EvalGate was dropped because of a name clash.
+
+## Idea bank (cut on 2026-12-04; add one at a time if the core is done)
+
+- **Cascade:** cheap model first, escalate when the answer looks unreliable.
+- **Response cache** (exact or semantic): the former main research topic.
+- **Shadow mode:** log what the router *would* choose without applying it.
+- **Logistic regression:** a second learned strategy.
+- **Hebrew/Russian evaluation:** cheap models are weaker in these languages, and the same text needs more tokens.
+- **A separate "how much labelled data" experiment.**
+- **Smart routing of tool requests,** for example per step or per session.
+- **More providers** (the adapters already use Strategy + Factory).
+- **OpenRouter-style stickiness:** re-rank on every turn, but keep the session's model while it stays among the top candidates.
+- **Tenant presets:** "save more" or "quality first".
+- **Full LLM-judge validation** against human labels.
+- **The router as an npm library.**
+
+## What each course lecture asks (Dr. Yair Even-Zohar)
+
+| Lecture | Deliverable | Exit check (the closing self-check question) | Our document |
+|---|---|---|---|
+| 01 Project selection | One-page proposal: problem and user, first version, success check, feasibility, team, next action | — | `01-project-definition.md`, `one-pager/` |
+| 02 Evidence review | 2–5 pages: scope and search, themes, evidence table, synthesis, contribution and baseline | Which project decision changed because of the evidence? | `02-evidence-review.md` |
+| 04 Requirements | 2–4 pages: stakeholders, core journey, exclusions, requirements with IDs and acceptance criteria, quality and constraints | Can someone else tell whether the core requirement passes? | `04-requirements.md` |
+| 05 Detailed design | 5–10 pages: architecture, data and invariants, core flow with a failure path, contracts, trade-off, ADRs, evaluation link | Where does the most important requirement become executable behaviour? | `05-detailed-design.md` |
+| Later | Runnable code by class 10; a 30-minute presentation with 10–25 slides and a demo in classes 11–13; final submission and oral exam next semester | — | `COURSE_DELIVERABLES.md` |
+
+## Open questions
+
+- Which datasets to use; the size of the smoke set within the budget.
+- Jev's real latency from Israel, and how to phrase the routing question.
+- Where embeddings are computed: an API, or a small local model.
+- The label for "both models wrong" rows (see above).
+- Calendar dates of classes 6, 8 and 10.
