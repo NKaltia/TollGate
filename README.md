@@ -137,6 +137,7 @@ Which routing strategy gives the best **cost vs. quality** trade-off on one work
 | 5 | [Detailed design](docs/05-detailed-design.md) | Draft v1 (routing focus) |
 | — | [Roadmap and milestones](docs/ROADMAP.md) | v2 (routing focus) |
 | — | [Project context and decision log](docs/CONTEXT.md) | Ongoing |
+| — | [Next steps and checklists](docs/NEXT_STEPS.md) | Ongoing |
 | — | [Course deliverables tracker](docs/COURSE_DELIVERABLES.md) | Ongoing |
 | — | [Architecture Decision Records](docs/adr/README.md) | Ongoing |
 | — | [Learning log](docs/learning/LEARNING_LOG.md) | Ongoing |
@@ -152,7 +153,7 @@ Course documents 01–05 are done for the routing focus, and the direction was a
 AI tools are part of the method, and their roles are separated:
 - **Cursor.** The author writes the code with AI assistance, following [`AGENTS.md`](AGENTS.md) and the rules in `.cursor/rules/`: small steps, and the important parts are written by the author.
 - **Claude Code.** A senior mentor: it explains concepts, reviews diffs, runs milestone interviews and keeps the learning log ([`CLAUDE.md`](CLAUDE.md)).
-- **Git workflow:** short branches, pull requests with a template, review before merge, `main` always runnable ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
+- **Git workflow:** short branches; pull requests with a template; an automatic Claude review on every PR; green CI required to merge; `main` always runnable ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
 - **The repository is the single source of truth.** Decisions go into ADRs, and context into [`docs/CONTEXT.md`](docs/CONTEXT.md), so every tool and every reader sees the same project.
 
 ## Related work

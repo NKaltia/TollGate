@@ -23,6 +23,7 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
   3. Jev latency from Israel and a first routing question;
   4. pgvector k-nearest search on 5,000 vectors (ADR-0005);
   5. AI Second Brain's chat client switched to an OpenAI-compatible endpoint.
+- **Workflow setup:** the Claude GitHub App for automatic PR review, `gh` login, and the full cycle checked on a tiny PR (`NEXT_STEPS.md` §A).
 - **Repository skeleton:**
   - TypeScript strict, ESLint, Prettier, Vitest;
   - Docker Compose with PostgreSQL + pgvector;
