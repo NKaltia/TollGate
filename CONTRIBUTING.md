@@ -18,6 +18,7 @@ Tollgate is a solo project, but it follows a team workflow (course lesson 06). C
 - Before every commit, check what you are recording with `git status` and `git diff`.
 - Add files explicitly (`git add path/to/file`), not blindly.
 - Write messages in the Conventional Commits format: `feat: add retry with jittered backoff`, `fix: …`, `docs: …`, `test: …`, `refactor: …`, `chore: …`.
+- AI assistance is disclosed with a `Co-Authored-By:` trailer. Links to private AI chat sessions are not added to commits or PRs.
 
 ## Pull requests
 
