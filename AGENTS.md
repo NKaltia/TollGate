@@ -33,7 +33,7 @@ Tollgate is a final-year CS project: a **cost-aware LLM gateway** that routes ea
 
 Evidence behind these decisions: `docs/02-evidence-review.md`. Plan: `docs/ROADMAP.md`.
 
-> Doc 01 still partly describes the earlier focus (semantic caching) and is being rewritten. If they conflict with this file or the README, **this file and the README win**.
+> `docs/ROADMAP.md` still describes the earlier focus and milestones; it will be rewritten before implementation starts. Where it conflicts with docs 01–05, the docs win.
 
 ## Vocabulary (use consistently)
 
@@ -62,4 +62,4 @@ datasets/        (planned) versioned dataset files
 
 ## Current status
 
-Direction approved by the supervisor (one-pager). Course documents are being rewritten for the routing focus. No implementation code yet. Next: **Milestone 0** in `docs/ROADMAP.md`.
+Direction approved by the supervisor (one-pager). Course documents 01–05 are rewritten for the routing focus. No implementation code yet; a runnable version is due at class 10. Next: rewrite the roadmap, then the repository skeleton (see `docs/01-project-definition.md` §1.6).

@@ -1,161 +1,95 @@
-# 1. Project Definition
+# 1. Project Definition and Proposal
 
-*Draft v1 · November 2026*
+*v2 · December 2026 · follows the lesson 01 proposal structure · replaces v1, which described the earlier semantic-cache focus. The one-page overview approved by the supervisor is in `one-pager/`.*
 
-## 1.1 Problem
+## 1.1 Problem and user
 
-LLM-based features are now common in production software. Engineering them reliably is still hard, for three connected reasons.
+**User.** A developer or a small team that has added an LLM feature to an application, such as a chatbot, a Q&A assistant or a RAG search. The project's own example user is the author's RAG assistant, AI Second Brain.
 
-1. **Changes are risky and hard to verify.** LLM outputs are non-deterministic, and there is often no single correct answer. A change to a prompt, model, retrieval step or configuration can improve one behaviour and silently break another. Classic unit tests do not catch this. Many teams still check changes by manually trying a few examples.
-2. **Model calls are unreliable and expensive.** Provider APIs time out, rate-limit and fail. Every call costs money, and costs grow quickly with traffic.
-3. **Optimizations have hidden quality costs.** The usual ways to cut cost and latency are caching, routing to cheaper models and falling back to other providers. Each can lower answer quality, and teams rarely measure by how much.
+**Current difficulty.**
+- Such applications usually send every request to one strong, expensive model, even though many requests (short facts, simple questions, rewrites) would be answered just as well by a model that costs many times less.
+- Choosing the model per request by hand is impossible.
+- Choosing it by a guess lowers quality in ways nobody notices until users complain.
+- Most teams also cannot see what each call costs and how long it takes.
 
-The third problem is the focus of this project. Mature open-source tools exist for evaluation and, separately, for gateways. Commercial platforms have recently started combining the two (see the [evidence review](02-evidence-review.md)), which shows the problem is real. The project builds this connection as an open, measured system: every gateway optimization comes with statistically sound evidence about its effect on quality.
+**Why it matters.** LLM calls are a growing share of the running cost of AI features. Routing between cheap and strong models is an established way to cut that cost (evidence review, theme A), but only if someone can show that quality did not drop.
 
-## 1.2 Goal
+## 1.2 Proposed solution
 
-Build a system that lets an engineer answer, with evidence:
+**Tollgate** is a cost-aware LLM gateway with an evaluation harness.
+- **Gateway.** An OpenAI-compatible service. The client changes only the base URL, the API key and `model: "auto"`, and Tollgate's router picks a model for each request. Every call is traced with the chosen model, the routing reason, tokens, cost and latency.
+- **Evaluation harness.** It measures whether the savings cost quality:
+  1. it builds a response matrix (every candidate model answers every case of a public dataset once);
+  2. it scores each routing strategy against trivial baselines with paired statistics;
+  3. it blocks a router change in CI if quality drops significantly.
 
-> "Is version B of my LLM system better than version A, how sure am I, and what does it cost?"
+**Technical contribution** (what the author implements and investigates):
+- a production-style backend: proxy, retries, tracing, cost accounting, tenant isolation;
+- three routing strategies:
+  - hand-written rules;
+  - a kNN classifier over embeddings, trained on labels from the harness;
+  - the Jev zero-shot classifier;
+- an evaluation pipeline with a CI gate;
+- a controlled comparison of the strategies that also reports the router's own overhead.
 
-The same question applies to gateway policies:
+Similar routing already exists in products (LiteLLM, OpenRouter, Not Diamond). This project does not claim a new router. It builds the system end to end and compares the strategy families honestly on one workload (evidence review §2.5).
 
-> "This cache or routing rule saves X% of cost. How much quality does it lose?"
+## 1.3 First version
 
-## 1.3 Solution overview
-
-```
- Evaluation harness  ──runs test set──▶  System under test (RAG assistant)
-        │                                        │ every model call
-        │                                        ▼
-        │                                  LLM gateway ──▶ model providers
-        │                                        │
-        └──────── reads results, traces, cost ◀──┘  (per-call trace log)
-```
-
-### Part A: Evaluation harness (core)
-
-- **Versioned datasets.** Test cases with inputs and expected outcomes, stored with versions so that two runs are always compared on the same data.
-- **Repeated trials.** Each case runs several times, because the outputs are non-deterministic.
-- **Graders**, in increasing cost order:
-  1. *deterministic*: exact or structural checks, such as whether the correct document was retrieved or the output is valid;
-  2. *LLM-as-judge*: a model grades open-ended answers against a rubric;
-  3. *human labels*: a small hand-labelled subset used to **validate the LLM judge** before trusting it.
-- **Statistical comparison.** Paired comparison of two versions on the same cases, with confidence intervals. The result is not just "85% vs 78%" but whether that difference is real.
-- **Regression detection.** A list of cases that passed before and fail now.
-- **CI gate.** A small "smoke" set runs on every pull request in GitHub Actions, and the full set runs nightly. A statistically significant drop in quality fails the build.
-- **Report.** A readable run report (Markdown or HTML first; a web dashboard is a later stage).
-
-### Part B: LLM gateway (module)
-
-An OpenAI-compatible proxy between the application and model providers:
-
-- timeouts and **retries with exponential backoff**;
-- **fallback** to an alternative model or provider, and a circuit breaker;
-- **caching**: exact-match first, semantic caching as an experiment. Caching is enabled per request type and isolated per tenant. Conversational replies are not cached by default, because repeating identical answers hurts the user experience and a shared cache can leak data between users;
-- **budgets** per tenant, with correct accounting under concurrent requests;
-- **idempotent handling of retried calls**, so that a retry after a failure is not paid for twice;
-- **per-call trace log**: input, output, model, tokens, cost and latency, grouped by run or request ID. This provides agent and RAG tracing as a by-product of the gateway, without a separate SDK.
-
-### How the parts connect
-
-Every gateway policy can be evaluated by the harness:
-
-| Gateway policy | Saves | Quality risk measured by the harness |
+| Core first version (Must) | Later possibilities (idea bank) | Outside this scope |
 |---|---|---|
-| Exact / semantic cache | cost, latency | stale or wrong reused answers |
-| Cheaper model routing | cost | lower correctness |
-| Fallback provider | availability | different answer quality |
+| OpenAI-compatible chat endpoint with tenant keys | Cascade strategy | Training or fine-tuning models |
+| Retries and timeouts for provider calls | Response cache (exact or semantic) | Embedding-call routing |
+| Trace and cost record for every call | Shadow mode | Multi-region, Kubernetes, microservices |
+| Router: rules, kNN, Jev; fixed rule for tool requests; fallback on failure | Logistic-regression router | Publishing results from private user data |
+| Harness: response matrix, strategy report with baselines, CI gate | Hebrew/Russian evaluation | |
+| Small React dashboard | Smart routing of tool requests | |
+| AI Second Brain connected as a real client | More providers; npm library | |
 
-### Where test cases come from
+**Should** after the core: per-tenant budgets, session-level ("sticky") routing, streaming. The full prioritized list with acceptance criteria is in `04-requirements.md`.
 
-1. **Public datasets with known answers** (e.g. SQuAD v2, BEIR SciFact, Quora Question Pairs). Used for the research results, because they provide ground truth and are reproducible.
-2. **Real failures captured by the gateway.** When the system gives a bad answer, its trace (the conversation and every model call) can be **promoted to a test case** after review: the input, plus the behaviour the system should have shown. The case stays in the dataset as a permanent regression test.
+## 1.4 Success check
 
-This forms a continuous loop: *failure → trace → new test case → configuration change → evaluation on all cases → release only if nothing else regressed*. The gateway and tracing run all the time; evaluations run on every change (smoke set in CI) and before major upgrades (full set).
-
-### Privacy of real user data
-
-Turning real conversations into test cases means storing user data, so:
-- a trace becomes a test case only through an **explicit, reviewed action**, never automatically;
-- **personal data is redacted** (names, emails, phone numbers, IDs) before a case is stored;
-- traces and cases are **isolated per tenant** and have a **retention limit**;
-- in this project, real-user cases come only from the author's own system and consenting test users; **all published research results use public datasets only**.
-
-## 1.4 System under test
-
-The first target is the author's existing RAG knowledge assistant (TypeScript, PostgreSQL + pgvector, Gemini API), evaluated on public datasets with known answers, for example **BEIR SciFact** for retrieval and **HotpotQA** / **SQuAD v2** for question answering, including unanswerable questions. A tool-using agent may be added in a later stage.
-
-## 1.5 Research questions
-
-- **RQ1.** How closely does an LLM judge agree with human labels on this task, and how stable is it across runs?
-- **RQ2.** How many trials and test cases are needed to reliably detect a quality change of a given size?
-- **RQ3.** Can the CI gate detect deliberately injected regressions (for example worse chunking or truncated context), and what is its false-alarm rate?
-- **RQ4 (main research focus).** How safe is semantic caching for a RAG system? For a range of similarity thresholds, what are the hit rate, cost and latency savings, **false-hit rate** (a cached answer returned for a question that is actually different), and the end-to-end drop in answer quality measured by the harness? Is there a threshold, or a per-request-type policy, that saves cost without measurable quality loss, and does tenant isolation hold?
-
-### RQ4 method (summary)
-
-1. **Ground truth.** Question pairs labelled as duplicate / not duplicate (e.g. the public Quora Question Pairs dataset), plus the project's own Q&A test set with known answers. Hard negatives, such as "How do I cancel my order?" vs "How do I cancel my subscription?", are the main risk case.
-2. **Baseline.** Cache disabled: quality, cost, latency.
-3. **Sweep.** Semantic cache at several thresholds (e.g. 0.80 / 0.85 / 0.90 / 0.95). For each: hit rate, savings, false hits (using the labels), and quality via the harness.
-4. **Result.** A "savings vs. errors" curve and a justified policy, compared against an exact-match cache and against no cache.
-5. **Isolation check.** Zero cross-tenant cache hits.
-
-This reproduces, on a concrete RAG system and with end-to-end quality measurement, a problem that recent research has identified: static similarity thresholds give unpredictable error rates ([evidence review](02-evidence-review.md)). The project does not propose a new caching algorithm.
-
-## 1.6 Scope
-
-**In scope:** one system under test (the RAG assistant), a small number of carefully checked datasets, deterministic and LLM-based graders with human validation, statistical comparison, CI gate, gateway with retries, fallback, caching, budgets and tracing, and written reports.
-
-**Out of scope:** training or fine-tuning models, running arbitrary generated code in a sandbox, multi-region deployment, Kafka / Kubernetes / microservices, and a full commercial-grade UI.
-
-## 1.7 What this project is not: "Isn't this an LLM wrapper?"
-
-An LLM wrapper is an application whose value comes from the model's output (a chat UI on top of an API). Here the model is the **object under test**, not the product:
-
-- The harness works the same with any model, or with a deterministic mock model. Its value is in **measurement**: experimental design, statistics, grader validation and regression detection.
-- The gateway is **distributed-systems engineering**: retries, idempotency, circuit breaking, concurrency-safe budgets and cache isolation.
-- The output of the project is **evidence about engineering decisions**, not generated text.
-
-## 1.8 Stages
-
-Each stage ends with a working, demonstrable result.
-
-1. **Baseline harness.** CLI, versioned dataset, one model adapter, deterministic graders; first measured score of the RAG assistant.
-2. **Persistence and comparison.** Runs stored in PostgreSQL, repeated trials with a concurrency limit, paired comparison with confidence intervals.
-3. **LLM judge and CI.** Rubric-based judge validated against a human-labelled subset, GitHub Actions regression gate, run report.
-4. **Gateway.** Proxy with timeouts, retries, fallback, circuit breaker, cost and latency tracing.
-5. **Optimizations measured.** Caching (per tenant, per request type), budgets, cheaper-model routing, each with a quality-impact report from the harness.
-6. **Optional.** Web dashboard, tool-using agent as a second system under test.
-
-Stages 1–3 alone form a complete project. Stages 4–5 add the systems-engineering part and the main research result (RQ4).
-
-## 1.9 Technology decisions
-
-The core stack is TypeScript, Node.js / Express, GitHub Actions and Docker, with React for a later dashboard. **Database: PostgreSQL + pgvector** (preliminary decision; the full reasoning will be written up as **ADR-001** in the project analysis). The alternatives considered:
-
-| | PostgreSQL (+ pgvector) | MongoDB (+ Mongoose) |
-|---|---|---|
-| Traces and run results (JSON of varying shape) | JSONB columns | Native document model |
-| Statistics: joins, grouping, paired comparisons | SQL, strong fit | Aggregation pipeline, less natural |
-| Concurrent budget accounting | Transactions, row locks | Atomic update operators (`$inc`) |
-| Semantic cache similarity search | pgvector in the same database | Atlas Vector Search; local option to be verified |
-
-**Why PostgreSQL:** the core of the project is statistical comparison of runs, consistent budget accounting and similarity search for the semantic cache. PostgreSQL covers all three in one database: SQL for analysis, transactions, pgvector. Its JSONB columns are flexible enough for traces of varying shape. Running two databases would add operational complexity with no measurable benefit at this scale.
-
-## 1.10 Deliverables
-
-- Source code with tests and CI.
-- Datasets and the human-labelled validation subset.
-- Architecture Decision Records (ADRs) for key design choices.
-- Experiment reports answering RQ1–RQ4, including negative results.
-- Final project report and demo.
-
-## 1.11 Main risks
-
-| Risk | Mitigation |
+| What we will demonstrate | How we will check it |
 |---|---|
-| Weak or noisy dataset makes results meaningless | Start with public datasets that have known answers; keep a held-out set; label carefully |
-| API cost of many trials and LLM judging | Cheap models during development, cached model responses for reproducibility, budgets |
-| Scope growth (a "clone of an existing platform") | Fixed single system under test; stages 1–3 are the minimum complete project |
-| Statistical mistakes | Follow published guidance on eval statistics ([evidence review](02-evidence-review.md), theme E) |
+| AI Second Brain works through Tollgate after changing only its base URL, key and model name | Its existing tests pass through the gateway, and its calls appear in the trace log |
+| Requests with `model: "auto"` reach the expected model; tool requests go to the tool model; a failing strategy falls back without an error | Automated routing-fixture test with a fake provider (R4) |
+| The comparison report is correct | A synthetic response matrix with known answers; reported values match the hand calculation (R6) |
+| A router change that lowers quality is blocked | A deliberately worsened config fails the CI gate; an unchanged one passes (R7) |
+| The experiment answers the research question | Rules, kNN and Jev against always-cheap, always-strong and random-at-matched-share, with paired 95% confidence intervals and router overhead |
+| The gateway adds little delay | p95 of its own processing time is ≤ 50 ms under load with a fake provider (Q1) |
+
+Numerical targets (Q1–Q4) are stated in the requirements and will be confirmed with the supervisor.
+
+## 1.5 Feasibility
+
+**Capacity.**
+- Solo project, about 5–8 hours per week; most implementation time falls in the second semester.
+- The scope was deliberately cut to the core above, so that the Must items alone form a complete project.
+- Implementation is done with AI coding assistants under explicit project rules (`AGENTS.md`), and every piece is reviewed and explained by the author.
+
+**Resources.**
+- **Models:** OpenRouter (one key, many models), within $10 per month. The response matrix is paid for once, and strategies are scored offline at no extra cost.
+- **Datasets:** public ones with verifiable answers.
+- **Jev:** a public API.
+- **Infrastructure:** PostgreSQL + pgvector in Docker; a low-cost cloud host for the demo.
+
+**Largest uncertainty.** Whether the learned (kNN) router can beat the random baseline at matched cost on our workload. Published unified benchmarks show that many routers barely beat simple baselines (evidence review, theme B). A negative result is still a valid result, because the harness exists to detect exactly that. The real risk is an experiment too small to tell.
+
+**Early checks (spikes).**
+1. One OpenRouter call through a minimal adapter: confirm that token usage and the cost fields are returned.
+2. Measure Jev latency from Israel.
+3. Measure pgvector k-nearest search on 5,000 vectors (ADR-0005).
+4. Switch AI Second Brain's chat client to an OpenAI-compatible endpoint.
+5. Build a small matrix (about 50 cases × 2 models) and check the cost per case, then size the main experiment within the budget.
+
+## 1.6 Team and next action
+
+- **Team.** Nikita Kaltia (solo): design, implementation, evaluation, documentation. Supervisor: Dr. Yair Even-Zohar.
+- **Next concrete task.** Set up the repository skeleton:
+  - TypeScript workspace;
+  - Docker Compose with PostgreSQL + pgvector;
+  - a CI workflow;
+  - the gateway's `POST /v1/chat/completions` passing a pinned model through to OpenRouter with a trace record (R1, R3).
+
+  This is the base for the runnable version due at class 10.
