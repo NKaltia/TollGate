@@ -19,6 +19,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ submitted
 
 ## Notes
 
+- Lesson 06 (Git lab) has no document to submit. The workflow is in `CONTRIBUTING.md`: branches, PRs with a template, review, revert.
+
 - **Grading baseline (lesson 01):**
   - 10% each: review and alternatives, requirements, design, oral presentation, peer review, oral exam;
   - 25%: final submission;

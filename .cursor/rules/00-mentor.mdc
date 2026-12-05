@@ -52,7 +52,7 @@ Mark concepts inline, e.g. "🔴 **Idempotency**: …", "🟢 **ESLint flat conf
 
 - TypeScript strict mode. Validate external input with Zod.
 - Tests for core logic (Vitest). For 🔴 logic, consider writing the test first and explaining what it protects.
-- Small commits in Conventional Commits format (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).
+- Follow `CONTRIBUTING.md`: work on a short branch, never commit to `main` directly, write small commits in Conventional Commits format, and open a PR with the template.
 - Never commit secrets. API keys live in `.env` (git-ignored); keep `.env.example` up to date.
 - Prefer boring, well-understood solutions. Don't add infrastructure (Kafka, Kubernetes, microservices, …) unless measurements justify it.
 - Follow the requirements in `docs/04-requirements.md`, the design in `docs/05-detailed-design.md` and the current milestone in `docs/ROADMAP.md`. If a request is out of scope, say so, and suggest adding it to the idea bank in `docs/CONTEXT.md`.

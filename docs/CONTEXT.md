@@ -21,6 +21,12 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 
 ## Decision log
 
+### 2026-12-05: Git workflow (lesson 06)
+- `main` stays runnable, and every change goes through a short branch and a PR with the template (purpose, change, evidence, review request).
+- Claude Code acts as the reviewing partner.
+- Mistakes on `main` are undone with `git revert`.
+- Rules: `CONTRIBUTING.md`. Until now documents were committed straight to `main`; this is the first change made through a PR.
+
 ### 2026-12-05: Roadmap v2; how AI tools are used
 - Roadmap rewritten for the routing focus. Class 10 requires a **runnable version in GitHub**, so the router and the AI Second Brain integration come before the experiment (`ROADMAP.md`).
 - Role split agreed: Cursor for writing code; Claude Code as senior mentor and reviewer. `CLAUDE.md` added.
@@ -83,6 +89,7 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 | 02 Evidence review | 2–5 pages: scope and search, themes, evidence table, synthesis, contribution and baseline | Which project decision changed because of the evidence? | `02-evidence-review.md` |
 | 04 Requirements | 2–4 pages: stakeholders, core journey, exclusions, requirements with IDs and acceptance criteria, quality and constraints | Can someone else tell whether the core requirement passes? | `04-requirements.md` |
 | 05 Detailed design | 5–10 pages: architecture, data and invariants, core flow with a failure path, contracts, trade-off, ADRs, evaluation link | Where does the most important requirement become executable behaviour? | `05-detailed-design.md` |
+| 06 Git collaboration lab | No document. Practise branch → PR → review → merge → revert; a team agreement | Can your partner see, review and run your change? | `CONTRIBUTING.md`, PR template |
 | Later | Runnable code by class 10; a 30-minute presentation with 10–25 slides and a demo in classes 11–13; final submission and oral exam next semester | — | `COURSE_DELIVERABLES.md` |
 
 ## Open questions
