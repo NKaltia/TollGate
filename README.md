@@ -1,8 +1,8 @@
-# Tollgate
+# Triage
 
 **A cost-aware LLM gateway that routes each request to the cheapest model that is good enough, with an evaluation harness that proves the savings do not cost quality.**
 
-*Tollgate is a working name.*
+*Formerly called Triage (renamed in December 2026). The one-page overview was approved under the old name.*
 
 Final-year B.Sc. Computer Science project, Afeka College of Engineering.
 Author: Nikita Kaltia · Supervisor: Dr. Yair Even-Zohar
@@ -21,7 +21,7 @@ So there are two questions:
 
 ## The solution
 
-Tollgate has two parts that work together.
+Triage has two parts that work together.
 
 - **The gateway (the product).** It is an OpenAI-compatible service that sits between an application and model providers. When a request asks for `model: "auto"`, a **router** decides which model to send it to. Every call is traced with the chosen model, the routing decision, tokens, cost and latency.
 - **The evaluation harness (the measuring instrument).** It runs versioned datasets with known answers through the gateway, grades the answers and compares configurations with statistical confidence. It has three jobs:
@@ -36,7 +36,7 @@ The gateway saves money, and the harness shows what that saving costs in quality
 ```mermaid
 flowchart LR
     C["Client application<br/>(OpenAI SDK, LangChain, any<br/>OpenAI-compatible client)"]
-    subgraph G["Tollgate gateway"]
+    subgraph G["Triage gateway"]
         T["Tenant & policy<br/>API key, limits, settings"]
         R["Router<br/>pluggable strategies"]
         A["Provider adapters<br/>Strategy + Factory,<br/>timeouts, retries"]
@@ -53,7 +53,7 @@ flowchart LR
     H -- "tests & trains" --> T
 ```
 
-- **Tenant & policy.** A tenant is a client of Tollgate: a company or an application with its own API key. This block authenticates the key, loads the tenant's settings (allowed models, routing strategy, cost-vs-quality trade-off, budget) and keeps tenants' data isolated.
+- **Tenant & policy.** A tenant is a client of Triage: a company or an application with its own API key. This block authenticates the key, loads the tenant's settings (allowed models, routing strategy, cost-vs-quality trade-off, budget) and keeps tenants' data isolated.
 - **Router.** It chooses a model for each `"auto"` request using one of the strategies below.
 - **Provider adapters.** They translate between the OpenAI format and each provider's API, and handle timeouts and retries.
 - **Trace & cost log.** It records every call so that costs and decisions can be inspected and evaluated.
@@ -76,17 +76,17 @@ If a strategy fails (e.g. a timeout), the request still succeeds with the tenant
 
 ## How a client connects
 
-The client keeps its existing LLM code. It changes only the base URL, the API key and, optionally, the model name. No new SDK or interface is needed, because Tollgate speaks the OpenAI-compatible API.
+The client keeps its existing LLM code. It changes only the base URL, the API key and, optionally, the model name. No new SDK or interface is needed, because Triage speaks the OpenAI-compatible API.
 
 ```ts
 // before
 new ChatOpenAI({ model: "gpt-x", apiKey: PROVIDER_KEY });
 
-// after: same code, pointed at Tollgate
+// after: same code, pointed at Triage
 new ChatOpenAI({
   model: "auto", // let the router choose; or pin a model to get tracing only
-  apiKey: TOLLGATE_KEY,
-  configuration: { baseURL: "https://tollgate.example/v1" },
+  apiKey: TRIAGE_KEY,
+  configuration: { baseURL: "https://triage.example/v1" },
 });
 ```
 
@@ -94,7 +94,7 @@ What the client can choose:
 - **`"auto"` or a fixed model.** With `"auto"` the router decides. With a pinned model, the request passes through and only gets tracing.
 - **The routing strategy per tenant.**
 - **The model for tool requests.**
-- **Easy exit.** Switching the base URL back disconnects Tollgate.
+- **Easy exit.** Switching the base URL back disconnects Triage.
 
 ## Delivery options
 

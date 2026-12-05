@@ -55,14 +55,14 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
 - 🟠 Zod validation; API key hashing; cost calculation; Express error middleware
 - 🟢 OpenAI API format details
 
-**Done when:** the OpenAI SDK, pointed at Tollgate, gets answers; the fake provider's failure scripts pass the R2 tests; every call is in `gateway_calls`.
+**Done when:** the OpenAI SDK, pointed at Triage, gets answers; the fake provider's failure scripts pass the R2 tests; every call is in `gateway_calls`.
 
 ---
 
 ## M2: Harness and response matrix (R5) *(January)*
 
 - Dataset format, versions and the train/eval split; loader for a public dataset with verifiable answers.
-- `tollgate matrix build`: calls the models **through the gateway** (as the `harness` tenant), grades the answers deterministically, stores the cells; resumable.
+- `triage matrix build`: calls the models **through the gateway** (as the `harness` tenant), grades the answers deterministically, stores the cells; resumable.
 - A synthetic matrix fixture for tests.
 
 **Concepts**
@@ -90,14 +90,14 @@ Legend: 🔴 understand deeply · 🟠 solid working understanding · 🟢 aware
 - 🟠 pgvector queries; per-tenant policy
 - 🟢 Other classifiers in the idea bank
 
-**Class 10 demo (minimum):** AI Second Brain answering through Tollgate with `"auto"` and the rules strategy, the traces visible, and one matrix built. kNN and Jev are added if time allows before the class, otherwise right after.
+**Class 10 demo (minimum):** AI Second Brain answering through Triage with `"auto"` and the rules strategy, the traces visible, and one matrix built. kNN and Jev are added if time allows before the class, otherwise right after.
 
 ---
 
 ## M4: Experiment and CI gate (R6, R7) *(February–March)*
 
-- `tollgate compare`: strategies and the three baselines, accuracy, cost, strong-call share, paired 95% bootstrap CIs; fixed seed (Q3).
-- `tollgate gate` in GitHub Actions on a stored smoke matrix; fails closed.
+- `triage compare`: strategies and the three baselines, accuracy, cost, strong-call share, paired 95% bootstrap CIs; fixed seed (Q3).
+- `triage gate` in GitHub Actions on a stored smoke matrix; fails closed.
 - The main experiment run, and its results written up, including negative results.
 
 **Concepts**

@@ -4,7 +4,7 @@
 - Date: 2026-11-24
 
 ## Context
-Tollgate stores datasets, runs, trials, grader results, gateway traces and cache entries. The core operations are:
+Triage stores datasets, runs, trials, grader results, gateway traces and cache entries. The core operations are:
 - statistical comparison of runs, which needs joins and grouping across runs, trials and test cases;
 - correct budget accounting under concurrent requests, which needs transactions;
 - similarity search over embeddings for the semantic cache;

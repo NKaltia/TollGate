@@ -4,7 +4,7 @@
 - Date: 2026-11-24
 
 ## Context
-Tollgate has two main parts, an evaluation harness and an LLM gateway, plus shared storage. It is built by one developer, with a small load and a local demo environment.
+Triage has two main parts, an evaluation harness and an LLM gateway, plus shared storage. It is built by one developer, with a small load and a local demo environment.
 
 ## Options considered
 1. **Modular monolith.** One codebase and deployable; modules with explicit interfaces and table ownership. Simple to run, test and debug.
