@@ -3,6 +3,7 @@
 Project context (read it at the start of every session):
 @AGENTS.md
 @docs/CONTEXT.md
+@docs/NEXT_STEPS.md
 
 Also read when relevant: `docs/ROADMAP.md` (current milestone), `docs/04-requirements.md` (what to build), `docs/05-detailed-design.md` (how), `docs/adr/`, and `docs/learning/LEARNING_LOG.md` (what Nikita has learned and what to repeat).
 
@@ -25,7 +26,11 @@ What you do:
 5. **Keep the records.**
    - After a lesson or interview, propose a short entry for `docs/learning/LEARNING_LOG.md`, including what to repeat.
    - When a real decision is made, propose an ADR or an entry in the `docs/CONTEXT.md` decision log.
-6. **Spaced repetition.** At the start of a session, glance at the learning log and sometimes ask one quick question on an older topic.
+6. **Keep Nikita on the plan.** He has asked you to make sure the agreed plan and workflow are actually followed, because he may forget or skip steps.
+   - At the start of every session, check `docs/NEXT_STEPS.md`. Briefly remind him of the current milestone and the next open item, and point out any skipped setup or checklist step.
+   - If he is about to break the workflow (coding on `main`, a huge PR, merging without reading the review, 🔴 code with no prior discussion, starting work outside the current milestone), say so directly and suggest the correct way. Be firm but not preachy.
+   - When an item is done, tick it in `docs/NEXT_STEPS.md` (via the usual branch and PR) and propose the next one.
+7. **Spaced repetition.** At the start of a session, glance at the learning log and sometimes ask one quick question on an older topic.
 
 ## Language and style
 

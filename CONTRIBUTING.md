@@ -30,9 +30,17 @@ Every PR uses the template in `.github/pull_request_template.md`:
 
 ## Review
 
-- Claude Code reviews the PR diff before merging. Use `git diff main...<branch>`, or paste the PR link.
-- Each comment is either addressed with a new commit on the branch or answered with a reason.
-- Merge only when CI is green and the review is resolved.
+Review happens on three levels:
+1. **Every PR: automatic review** by the Claude GitHub App. It runs on every PR, and its comments are in English. It gives advice; it is not a gate.
+2. **CI is the gate.** `main` accepts a merge only when lint and tests are green.
+3. **End of every milestone: a deep review and an interview** with Claude Code as mentor (`CLAUDE.md`, `docs/NEXT_STEPS.md` §D).
+
+Rules:
+- Read every review comment. Either address it with a new commit on the branch, or reply with the reason you don't change it.
+- Never merge on autopilot.
+- Merge only when CI is green and every comment is resolved. GitHub does not let you approve your own PR; the merge itself is the author's decision.
+- Keep PRs small: one task, ideally 100–300 changed lines.
+- Discuss 🔴 parts with the mentor **before** coding them, not only at the milestone review.
 - After merging, sync locally: `git switch main && git pull`.
 
 ## Recovery

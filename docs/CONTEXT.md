@@ -21,6 +21,13 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 
 ## Decision log
 
+### 2026-12-05: Review process and plan tracking
+- **Automatic Claude review on every PR** (Claude GitHub App via `/install-github-app`), in English and advisory.
+- **CI is the merge gate:** `main` requires green CI (already set up).
+- **Deep review and interview with the Claude Code mentor at the end of every milestone.**
+- **Why:** it is close to how industry teams work, keeps PRs moving without waiting, and still gives deep learning at milestone boundaries.
+- **Plan tracking:** Nikita asked Claude Code to make sure the plan is followed. `docs/NEXT_STEPS.md` holds the open items and the per-PR and per-milestone checklists. `CLAUDE.md` tells Claude Code to read it every session and to point out skipped steps.
+
 ### 2026-12-05: Git workflow (lesson 06)
 - `main` stays runnable, and every change goes through a short branch and a PR with the template (purpose, change, evidence, review request).
 - Claude Code acts as the reviewing partner.
