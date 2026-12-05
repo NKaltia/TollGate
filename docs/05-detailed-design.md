@@ -8,7 +8,7 @@ The design implements the requirements in `04-requirements.md` (R1–R12, Q1–Q
 
 ### Style
 
-Tollgate is a **modular monolith** (ADR-0002): one TypeScript codebase and one deployable server, divided into modules with explicit boundaries. A module talks to another only through its public interface and never reads another module's tables. The **router is a pure module**: it contains no HTTP or SQL code. It depends only on small interfaces ("ports") that other modules implement. This keeps the routing logic unit-testable and reusable by the harness without a running server.
+Triage is a **modular monolith** (ADR-0002): one TypeScript codebase and one deployable server, divided into modules with explicit boundaries. A module talks to another only through its public interface and never reads another module's tables. The **router is a pure module**: it contains no HTTP or SQL code. It depends only on small interfaces ("ports") that other modules implement. This keeps the routing logic unit-testable and reusable by the harness without a running server.
 
 ### Components and external dependencies
 
@@ -20,7 +20,7 @@ flowchart LR
         CI["GitHub Actions"]
     end
 
-    subgraph TG["Tollgate (one codebase, modular monolith)"]
+    subgraph TG["Triage (one codebase, modular monolith)"]
         API["HTTP API<br/>validation, auth, errors"]
         TEN["Tenants<br/>keys, policy"]
         RT["Router (pure)<br/>rules · kNN · Jev"]
@@ -140,7 +140,7 @@ sequenceDiagram
     O-->>P: answer + token usage
     P-->>A: normalized response
     A->>L: write trace (tokens, cost, timings, status)
-    A-->>C: 200 OpenAI-format response + X-Tollgate-Model, X-Tollgate-Request-Id
+    A-->>C: 200 OpenAI-format response + X-Triage-Model, X-Triage-Request-Id
 ```
 
 | Step | Interaction | Result |
@@ -190,7 +190,7 @@ A helper component must not break the client's request, so the router fails *ope
 |---|---|
 | Operation | `POST /v1/chat/completions` |
 | Input | Headers: `Authorization: Bearer <tenant key>`, optional `X-Session-Id`. Body (OpenAI subset): `model` (`"auto"` or an allowed model ID), `messages`, optional `tools`, `temperature`, `max_tokens`, `stream` (Should, R12) |
-| Success | `200` with an OpenAI `chat.completion` object. Headers: `X-Tollgate-Request-Id`, `X-Tollgate-Model`, `X-Tollgate-Reason` |
+| Success | `200` with an OpenAI `chat.completion` object. Headers: `X-Triage-Request-Id`, `X-Triage-Model`, `X-Triage-Reason` |
 | Expected failures | `400 invalid_request`, `401 invalid_api_key`, `403 model_not_allowed`, `429 budget_exceeded` (R10), `502 upstream_error`, `504 upstream_timeout`, `503 service_unavailable`; all in OpenAI error format |
 | Unexpected failure | `500 internal_error` with the request ID. The full stack trace goes only to the server log, never to the client |
 
@@ -218,9 +218,9 @@ interface ProviderAdapter {
 
 | Command | What it does | Exit codes |
 |---|---|---|
-| `tollgate matrix build --dataset <name>@<ver> --models <a,b>` | Each model answers each case through the gateway; cells are graded and stored; resumable (I4) | 0 complete; 2 invalid input; 3 infrastructure |
-| `tollgate compare --matrix <id> --strategies rules,knn,jev [--seed N]` | Scores the strategies and the three baselines offline; writes a report | 0; 2 |
-| `tollgate gate --matrix <id> --baseline <report>` | R7: fails if accuracy drops significantly against the baseline report | 0 pass; 1 quality regression; 3 infrastructure, never a silent pass |
+| `triage matrix build --dataset <name>@<ver> --models <a,b>` | Each model answers each case through the gateway; cells are graded and stored; resumable (I4) | 0 complete; 2 invalid input; 3 infrastructure |
+| `triage compare --matrix <id> --strategies rules,knn,jev [--seed N]` | Scores the strategies and the three baselines offline; writes a report | 0; 2 |
+| `triage gate --matrix <id> --baseline <report>` | R7: fails if accuracy drops significantly against the baseline report | 0 pass; 1 quality regression; 3 infrastructure, never a silent pass |
 
 ## 5.5 Technical trade-off: where the kNN search runs
 

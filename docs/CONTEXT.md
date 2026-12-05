@@ -6,7 +6,7 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 
 - **Main goal:** use the final project as a **career booster**. Nikita is looking for a student or junior position in backend, full-stack or AI engineering. The project should build practical, sellable skills: system design, production-style backend, reliability, data and metrics, evals, and end-to-end delivery.
 - **Not a goal:** inventing a product nobody has built. Routing gateways already exist (LiteLLM, OpenRouter, Not Diamond). This is a "build your own X" project: understand how such a system works, build one, measure it honestly, and be able to defend every decision.
-- **How it complements the CV:** AI Second Brain (an existing project) already shows an end-to-end RAG product. Tollgate adds platform and infrastructure work, evals and statistics.
+- **How it complements the CV:** AI Second Brain (an existing project) already shows an end-to-end RAG product. Triage adds platform and infrastructure work, evals and statistics.
 - **Learning is a first-class goal.** Nikita must understand everything he builds. See the mentor rules in `../CLAUDE.md` and `../.cursor/rules/00-mentor.mdc`.
 
 ## How the work is organised
@@ -20,6 +20,13 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 | **This repository** | **The single source of truth.** If something important was decided elsewhere, it must be written here |
 
 ## Decision log
+
+### 2026-12-05: Renamed to Triage; new competitor found
+- **The project is renamed from Tollgate to Triage**, and the repository to `llm-triage`.
+  - The metaphor: assess each request's severity and send it to the right level of care. Simple cases go to the cheap model, hard ones to the strong one. Requests with tools always go to the specialist, and if the assessment fails, the patient is still treated (fallback).
+  - Alternatives considered: keep Tollgate; Rightsize; Goldilocks. "Switchyard" was taken by NVIDIA.
+  - The one-pager was approved under the old name and is kept unchanged as a record.
+- **NVIDIA NeMo Switchyard** (2026) is the closest existing system: typed routers including random and escalation, and metrics that separate routing overhead from model latency. The evidence review was updated to soften the "nobody reports router overhead" claim. Our gap is now the *published comparison against baselines*, plus Jev and kNN trained on the operator's own labels. Its metric split is worth borrowing.
 
 ### 2026-12-05: Review process and plan tracking
 - **Automatic Claude review on every PR** (Claude GitHub App via `/install-github-app`), in English and advisory.
@@ -71,7 +78,7 @@ The project's memory. Many decisions were made in conversations: brainstorming, 
 
 ### 2026-11 (earlier): Foundations
 - PostgreSQL + pgvector (ADR-0001), modular monolith (ADR-0002).
-- Working name Tollgate. The name EvalGate was dropped because of a name clash.
+- Working name Tollgate (the name EvalGate was dropped because of a name clash). Renamed to Triage on 2026-12-05.
 
 ## Idea bank (cut on 2026-12-04; add one at a time if the core is done)
 

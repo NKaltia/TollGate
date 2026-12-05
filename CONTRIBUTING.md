@@ -1,6 +1,6 @@
 # Working agreement
 
-Tollgate is a solo project, but it follows a team workflow (course lesson 06). Claude Code plays the reviewing partner (see `CLAUDE.md`).
+Triage is a solo project, but it follows a team workflow (course lesson 06). Claude Code plays the reviewing partner (see `CLAUDE.md`).
 
 ## Branches
 

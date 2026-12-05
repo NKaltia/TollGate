@@ -16,8 +16,8 @@
 
 ## 1.2 Proposed solution
 
-**Tollgate** is a cost-aware LLM gateway with an evaluation harness.
-- **Gateway.** An OpenAI-compatible service. The client changes only the base URL, the API key and `model: "auto"`, and Tollgate's router picks a model for each request. Every call is traced with the chosen model, the routing reason, tokens, cost and latency.
+**Triage** is a cost-aware LLM gateway with an evaluation harness.
+- **Gateway.** An OpenAI-compatible service. The client changes only the base URL, the API key and `model: "auto"`, and Triage's router picks a model for each request. Every call is traced with the chosen model, the routing reason, tokens, cost and latency.
 - **Evaluation harness.** It measures whether the savings cost quality:
   1. it builds a response matrix (every candidate model answers every case of a public dataset once);
   2. it scores each routing strategy against trivial baselines with paired statistics;
@@ -52,7 +52,7 @@ Similar routing already exists in products (LiteLLM, OpenRouter, Not Diamond). T
 
 | What we will demonstrate | How we will check it |
 |---|---|
-| AI Second Brain works through Tollgate after changing only its base URL, key and model name | Its existing tests pass through the gateway, and its calls appear in the trace log |
+| AI Second Brain works through Triage after changing only its base URL, key and model name | Its existing tests pass through the gateway, and its calls appear in the trace log |
 | Requests with `model: "auto"` reach the expected model; tool requests go to the tool model; a failing strategy falls back without an error | Automated routing-fixture test with a fake provider (R4) |
 | The comparison report is correct | A synthetic response matrix with known answers; reported values match the hand calculation (R6) |
 | A router change that lowers quality is blocked | A deliberately worsened config fails the CI gate; an unchanged one passes (R7) |

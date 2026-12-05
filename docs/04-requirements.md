@@ -8,8 +8,8 @@
 
 | Stakeholder | Question | What we need to learn |
 |---|---|---|
-| **Application developer** (primary user, a *tenant*). Example: the author's RAG assistant AI Second Brain | "If I point my app at Tollgate, do I pay less without worse answers? Can I see what each call cost?" | Minimal client change; which cost and quality numbers matter |
-| **Platform operator** (runs Tollgate; in this project, the author) | "Which routing strategy should a tenant use, and is a router change safe to release?" | Tenant settings, experiment report, CI release rule |
+| **Application developer** (primary user, a *tenant*). Example: the author's RAG assistant AI Second Brain | "If I point my app at Triage, do I pay less without worse answers? Can I see what each call cost?" | Minimal client change; which cost and quality numbers matter |
+| **Platform operator** (runs Triage; in this project, the author) | "Which routing strategy should a tenant use, and is a router change safe to release?" | Tenant settings, experiment report, CI release rule |
 | **End users of the client app** (indirect) | "Are answers still correct and fast? Is my data separate from other apps'?" | Latency limits, tenant isolation |
 | **Course team** | "Where does the demo run, and can the results be reproduced?" | Deployment and budget constraints, reproducibility |
 
@@ -17,7 +17,7 @@
 
 1. The operator creates a tenant with an API key. The tenant's settings are: allowed models, a routing strategy, a model for tool requests, and a default model.
 2. The developer changes three settings in the existing app: base URL, API key, and `model: "auto"`. No other code changes.
-3. For every request, Tollgate authenticates the tenant, lets the router pick a model, calls the provider, returns the answer in OpenAI format and stores a trace with cost and latency.
+3. For every request, Triage authenticates the tenant, lets the router pick a model, calls the provider, returns the answer in OpenAI format and stores a trace with cost and latency.
 4. The operator runs an experiment. The harness builds a **response matrix**: every candidate model answers every case of a dataset version once. It then scores each strategy and each baseline against that matrix and produces a cost-vs-quality report.
 5. A dashboard shows spend, estimated savings, recent routing decisions and the latest experiment results.
 6. In CI, a change to the router or its configuration is blocked if it significantly lowers quality.
@@ -33,7 +33,7 @@ Priorities: **Must** = essential to the first version; **Should** = after the co
 
 | ID | Requirement | Acceptance check (summary) | Priority |
 |---|---|---|---|
-| R1 | OpenAI-compatible `POST /v1/chat/completions` with tenant API keys; a pinned model passes through unchanged | The official OpenAI SDK, pointed at Tollgate, gets a valid response; an invalid key gets 401 and no upstream call is made | Must |
+| R1 | OpenAI-compatible `POST /v1/chat/completions` with tenant API keys; a pinned model passes through unchanged | The official OpenAI SDK, pointed at Triage, gets a valid response; an invalid key gets 401 and no upstream call is made | Must |
 | R2 | Reliable upstream calls: timeout, retries with exponential backoff and jitter on retryable errors only | With a fake provider that fails twice and then succeeds, the client gets one success after exactly 3 upstream attempts; a 400 from the provider is not retried | Must |
 | R3 | A trace record for every call: tenant, requested and chosen model, strategy, decision reason, tokens, cost, latency split (router / upstream / total), status | After 20 requests, exactly 20 trace records exist, and each cost equals tokens × the price table | Must |
 | R4 | Router for `model: "auto"` with three per-tenant strategies (rules, kNN, Jev) and fixed rules for tool requests and router failure | Fixture requests are routed as specified (see details below) | Must |
@@ -41,7 +41,7 @@ Priorities: **Must** = essential to the first version; **Should** = after the co
 | R6 | Strategy comparison report: each strategy and three baselines (always-cheap, always-strong, random at matched strong-call share) with quality, cost and a paired 95% CI against the random baseline | On a synthetic matrix with known answers, the report matches values computed by hand | Must |
 | R7 | CI gate on router or config changes, run on a small smoke dataset | A deliberately worsened router config fails the check; an unchanged config passes | Must |
 | R8 | React dashboard: spend and estimated savings per tenant and day, recent routing decisions, latest experiment report | For a seeded trace table, every number on the dashboard equals the matching SQL aggregate | Must |
-| R9 | Integration: AI Second Brain sends its chat-completion calls through Tollgate | Its existing tests pass through Tollgate, and its calls appear in the trace log under its tenant | Must |
+| R9 | Integration: AI Second Brain sends its chat-completion calls through Triage | Its existing tests pass through Triage, and its calls appear in the trace log under its tenant | Must |
 | R10 | Per-tenant budget limit | Requests beyond the limit are rejected with 429 and a clear reason (see Q4) | Should |
 | R11 | Session-level ("sticky") routing when the client sends a session ID | Two requests with the same session ID get the same model, even if the strategy would choose differently | Should |
 | R12 | Streaming responses (`stream: true`) | A streamed answer arrives in chunks, and its trace has correct token counts | Should |

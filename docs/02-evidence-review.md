@@ -2,7 +2,7 @@
 
 *Draft v2 · December 2026 · replaces the earlier literature review and competitors review (both still in Git history)*
 
-Tollgate is an LLM gateway that routes each request to the cheapest model that is good enough. An evaluation harness proves that the savings do not cost quality. This review collects the evidence behind the project's main decisions. Every source is tied to a decision it supports or changes.
+Triage is an LLM gateway that routes each request to the cheapest model that is good enough. An evaluation harness proves that the savings do not cost quality. This review collects the evidence behind the project's main decisions. Every source is tied to a decision it supports or changes.
 
 ## 2.1 Scope and search approach
 
@@ -32,9 +32,10 @@ Search terms combined the task with the method, for example "LLM routing kNN", "
 **A. Routing saves money, but the size of the saving depends on the setting (D1).**
 - RouteLLM (Ong et al., 2025) learns a router between one strong and one weak model. It reports more than 2× cost reduction on MT-Bench, MMLU and GSM8K without a significant quality loss, measured against a random router at the same cost.
 - FrugalGPT (Chen et al., 2024) calls models from cheapest to most expensive (a *cascade*) and stops when a learned scorer accepts the answer. It reports up to 98% lower cost at the quality of the best single model.
+- Tryage (Hari et al., 2023) frames routing as *triage*: a router that sends each prompt to the most suitable model [22]. The project's name borrows the same metaphor.
 - RouterBench (Hu et al., 2024) shows that the cost of comparable quality often varies 2–5× between models.
 
-The direction is well supported, but these numbers come from the authors' own benchmarks and model pairs. Tollgate has to measure the saving on its own workload.
+The direction is well supported, but these numbers come from the authors' own benchmarks and model pairs. Triage has to measure the saving on its own workload.
 
 **B. Simple routers are hard to beat (D2).**
 - **Simple kNN is competitive.** A tuned kNN router on prompt embeddings matches or beats many complex learned routers. It needs fewer training examples and decides in under a millisecond (Li, 2025).
@@ -46,15 +47,22 @@ So a small learned router (kNN or logistic regression) is the main candidate, ru
 
 **C. Existing products already offer routing (D3).**
 - **OpenRouter Auto Router.** A lightweight classifier assigns one of about 30 task types, and the service picks a model by usage data and the user's cost tier, with no router fee.
-- **Not Diamond.** It trains a custom router from the customer's own evaluation scores. This is the same idea as Tollgate's learned router, offered as a hosted service.
+- **Not Diamond.** It trains a custom router from the customer's own evaluation scores. This is the same idea as Triage's learned router, offered as a hosted service.
 - **LiteLLM Auto Routing** (open source, beta) already combines:
   - a heuristic scorer;
   - an LLM classifier;
   - a **Jev classifier**;
   - keyword rules;
   - **session affinity** (see theme F).
+- **NVIDIA NeMo Switchyard** (open source, Rust, released autumn 2026) is the closest system to this project. It is an OpenAI- and Anthropic-compatible proxy with typed, composable routers:
+  - passthrough and random;
+  - an LLM classifier that picks a weak or a strong tier;
+  - a "stage" router that uses signals already in the conversation;
+  - an escalation mode: every turn goes to the weak tier first, and a judge decides whether to resend it to the strong tier.
 
-So Tollgate's value is not product novelty. It is an **open, controlled comparison** of these strategy families on one workload, plus an end-to-end implementation the author can defend.
+  Its Prometheus metrics **separate routing overhead from model latency**, per model and tier [21].
+
+So Triage's value is not product novelty. It is an **open, controlled comparison** of these strategy families on one workload, plus an end-to-end implementation the author can defend.
 
 **D. Zero-shot classifiers as routers (D2).** Jev (TypeSafe AI, autumn 2026) is a decision-only model: it returns a probability over given options instead of generating text.
 - **Vendor claims:** 70–500 ms latency, USD 0.042 per million input tokens and a 32k-token context. It is documented as weak at counting and arithmetic.
@@ -89,6 +97,7 @@ Switching models between turns of one conversation therefore throws away the cac
 | LLMRouterBench [6] | Routers often ≈ best single model; small embeddings suffice | Preprint | Small embedding model; always-strong baseline |
 | LiteLLM benchmark [13] | Rule scorer ≈ random (AUC 0.524); judge order-inconsistent on 32% | Vendor test; one model family; 300 prompts | Rules = baseline; judge in both orders; verifiable tasks |
 | LiteLLM, OpenRouter, Not Diamond docs [12, 14, 16] | Rules, LLM, Jev and learned routers already offered; session pinning | No published router latency or method | Contribution = controlled comparison |
+| NVIDIA Switchyard [21] | Typed routers incl. random and escalation; metrics split routing overhead from model latency | Tooling, not a published comparison with baselines | Closest reference design; borrow its metric split |
 | Jev, InfoQ [19] | Typed probabilities; vendor latency 70–500 ms; cheap | Vendor and anecdotal | Zero-shot strategy, measured by us |
 | Zheng et al. [7], Miller [8] | Judge bias; paired statistics | Not routing-specific | Validated judge; paired CIs in the harness |
 | Prompt-caching docs [15, 17, 18] | Large prefix discount; broken by any change | Prices change | Sticky routing; report cost with caching |
@@ -105,7 +114,7 @@ Switching models between turns of one conversation therefore throws away the cac
 - **Size of the savings.** Papers report large savings on their own benchmarks, while unified evaluations find many routers barely beat the best single model. The difference is the setting: the model pair, the task mix, and above all the baseline.
 - **Rules.** Every gateway offers rule-based routing, yet the one controlled test found it near random.
 
-**What this means for Tollgate.**
+**What this means for Triage.**
 - **Contribution.** The defensible contribution is not a new router but a **fair comparison on one workload**:
   - the same response matrix for every strategy;
   - trivial baselines;
@@ -122,9 +131,9 @@ Switching models between turns of one conversation therefore throws away the cac
 
 - **Question.** On a fixed workload, which routing strategy gives the best cost-vs-quality trade-off once the router's own latency and cost and provider caching are counted? And how much labelled data does the learned router need to beat the zero-shot one?
 - **Gap.** The published comparisons have three gaps:
-  - vendor benchmarks do not report router overhead;
+  - router overhead is measured by some tools (Switchyard exposes it as a metric [21]), but no published comparison reports it next to quality against baselines;
   - academic benchmarks have no gateway and no caching;
-  - none found includes Jev.
+  - none found includes Jev or a kNN router trained on the operator's own evaluation labels.
 - **Baselines.**
   - Always-strong model: the quality reference.
   - Always-cheap model: the cost reference.
@@ -182,3 +191,5 @@ All accessed November–December 2026.
 18. Anthropic. "Prompt caching." https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 19. InfoQ. "TypeSafe AI Releases Jev: A Decision-Only Model That Returns Typed Probabilities Instead of Text." 2026. https://www.infoq.com/news/2026/10/typesafe-ai-jev-released
 20. Leach, B. "Designing robust and predictable APIs with idempotency." Stripe Engineering Blog. https://stripe.com/blog/idempotency
+21. NVIDIA. "NeMo Switchyard." GitHub repository and documentation, 2026. https://github.com/NVIDIA-NeMo/Switchyard
+22. Hari, S. N., et al. "Tryage: Real-time, intelligent Routing of User Prompts to Large Language Models." arXiv:2308.11601, 2023. https://arxiv.org/abs/2308.11601

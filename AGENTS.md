@@ -2,9 +2,9 @@
 
 **Read `.cursor/rules/00-mentor.mdc` first.** It defines how to work with Nikita (mentor mode, importance levels 🔴🟠🟢, workflow). This file describes the project itself. Decisions made outside the code, and the reasons for them, are in `docs/CONTEXT.md`. Claude Code's mentor role is defined in `CLAUDE.md`.
 
-## What Tollgate is
+## What Triage is
 
-Tollgate is a final-year CS project: a **cost-aware LLM gateway** that routes each request to the cheapest model that is good enough, plus an **evaluation harness** that proves the savings do not cost quality. Overview: `README.md` and `docs/one-pager/`.
+Triage is a final-year CS project: a **cost-aware LLM gateway** that routes each request to the cheapest model that is good enough, plus an **evaluation harness** that proves the savings do not cost quality. Overview: `README.md` and `docs/one-pager/`.
 
 - **Gateway (the product).** An OpenAI-compatible service (`POST /v1/chat/completions`). A request with `model: "auto"` goes through the router; a pinned model passes through with tracing only. Modules:
   - **tenant & policy:** API key, settings, limits, isolation;
@@ -26,7 +26,7 @@ Tollgate is a final-year CS project: a **cost-aware LLM gateway** that routes ea
   - Produces training labels for the learned router.
   - Acts as a CI gate.
 - **Dashboard (React, small).** Spend and savings, routing decisions, experiment results.
-- **Real client.** The author's RAG app AI Second Brain sends its chat calls through Tollgate.
+- **Real client.** The author's RAG app AI Second Brain sends its chat calls through Triage.
 - **Experiment.** Rules vs kNN vs Jev vs three baselines on a response matrix, with paired 95% CIs and router overhead reported.
 
 **Requirements with IDs and acceptance criteria: `docs/04-requirements.md`. Design, data model, invariants and contracts: `docs/05-detailed-design.md`. Build against them.**
@@ -35,7 +35,7 @@ Evidence behind these decisions: `docs/02-evidence-review.md`. Plan and current 
 
 ## Vocabulary (use consistently)
 
-- **Tenant:** a client of Tollgate (a company or an app with its own API key), not an end user.
+- **Tenant:** a client of Triage (a company or an app with its own API key), not an end user.
 - **Policy:** a tenant's settings: allowed models, strategy, default model, tool model, budget.
 - **Strategy:** one routing method (rules, kNN, Jev). **Decision:** chosen model, reason and timings.
 - **Fallback:** the default model used when a strategy fails (the router fails open).
