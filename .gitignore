@@ -6,3 +6,7 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+# generated experiment output and large local data (small fixtures are committed deliberately)
+reports/
+datasets/**/raw/
+*.sqlite
